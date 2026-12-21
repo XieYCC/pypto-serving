@@ -1060,10 +1060,10 @@ class Service:
                     if chunk.final:
                         await inflight
                         break
-                    self.core.scheduler.resume_request(request)
-                    if chunk.diag_ready_ns is not None:
-                        queued = self.core.scheduler.requests[request].diag_queue_enter_ns
-                        pd_diag.interval("kv_handoff_wait", chunk.diag_ready_ns, end_ns=queued, **phase)
+                    # dsv4's PrefillCore re-evaluates scheduling_held on every dispatch
+                    # (chunk-queue backpressure), so the explicit resume/queue-enter
+                    # boundary between chunks no longer exists; the non-final
+                    # kv_handoff_wait span has no anchor in the continuous model.
                 # All plans have definitive completion and D has committed the
                 # final state. No more writes can be authorized for this binding.
                 # Source-local worker/DDR retirement need not delay D's response.
