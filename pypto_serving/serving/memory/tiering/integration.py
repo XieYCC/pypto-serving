@@ -100,7 +100,10 @@ class Session:
                                  batch_bytes=self.batch_bytes)
         self._loop = asyncio.get_running_loop()
         self._failure = self._loop.create_future()
-        self.cache = TieredCache(manager, backend, self.pool.nbytes, trace=self.trace, notify=self._notify)
+        self.cache = TieredCache(
+            manager, backend, self.pool.nbytes, trace=self.trace, notify=self._notify,
+            diag_prefill=self.core.config.executor_kwargs.get("execution_role") == "prefill",
+        )
         backend.set_notify(self._notify)
         manager.tiering = self.cache
         if self.trace is not None:

@@ -17,6 +17,7 @@ import logging
 import msgspec
 
 from pypto_serving.config.types import GenerateConfig
+from pypto_serving.observability import pd_diag
 from pypto_serving.serving.constraints import ConstraintSpec
 from pypto_serving.serving.memory.kv_cache import KVCacheCapacityError
 from pypto_serving.serving.reasoning import OutputParserSpec
@@ -89,6 +90,12 @@ class Request:
     transfer_permit: str | None = None
     quarantine_task: asyncio.Task | None = None
     quarantine_expired: bool = False
+    diag_request_start_ns: int | None = None
+    diag_tokenizer_end_ns: int | None = None
+    diag_resolve_end_ns: int | None = None
+    diag_prepared_ns: int | None = None
+    diag_transferred_ns: int | None = None
+    diag_admission_ns: int | None = None
 
 
 class Service:
@@ -312,6 +319,9 @@ class Service:
                 if not isinstance(slots, dict) or not slots:
                     raise RuntimeError("Worker returned an invalid state reservation")
                 entry.state_slots = slots
+                entry.diag_prepared_ns = pd_diag.now_ns()
+                pd_diag.interval("prepare", entry.diag_resolve_end_ns, end_ns=entry.diag_prepared_ns,
+                                 rid=request, role="decode")
                 return reservation
             # The Worker explicitly confirmed no lease was taken. No source
             # has received this allocation or been authorized to write to it.
@@ -667,6 +677,9 @@ class Service:
                         await self.preflight(ConstraintSpec.from_wire(entry.continuation.constraint),
                                              (plan.first_token,))
                     entry.first_token = plan.first_token
+                    entry.diag_transferred_ns = pd_diag.now_ns()
+                    pd_diag.interval("wait_for_kv", entry.diag_prepared_ns, end_ns=entry.diag_transferred_ns,
+                                     rid=request, role="decode")
                     entry.transferred.set()
                 except Exception as exc:
                     self.fail(entry, exc)
@@ -920,18 +933,20 @@ class Service:
         async def consume():
             if entry.cancelled or entry.error is not None:
                 return
-            async for _ in self.core.add_request(request, "", config, prompt_token_ids=continuation.tokens,
-                                                  on_queued=(lambda: self.core.scheduler.prioritize_new(request))
-                                                  if entry.binding.retry_prefill else None,
-                                                  constraint_spec=(ConstraintSpec.from_wire(continuation.constraint)
-                                                                   if continuation.constraint else None)):
-                pass
+            with pd_diag.request_scope(request, admission_ns=entry.diag_admission_ns):
+                async for _ in self.core.add_request(request, "", config, prompt_token_ids=continuation.tokens,
+                                                      on_queued=(lambda: self.core.scheduler.prioritize_new(request))
+                                                      if entry.binding.retry_prefill else None,
+                                                      constraint_spec=(ConstraintSpec.from_wire(continuation.constraint)
+                                                                       if continuation.constraint else None)):
+                    pass
         drain = None
         inflight = None
         submitted = False
         source_permit = None
         failed_write = None
         write_failed = asyncio.get_running_loop().create_future()
+        prepare_start = pd_diag.now_ns()
         async with self.peers.use(peer.key, lambda: self.connect(peer)) as session:
             entry.continuation = continuation
 
@@ -940,6 +955,8 @@ class Service:
                                               self.config.handoff_timeout)
             try:
                 placement = decode(await call("begin", continuation=continuation), Placement)
+                entry.diag_admission_ns = pd_diag.now_ns()
+                pd_diag.interval("pd_prepare_wait", prepare_start, end_ns=entry.diag_admission_ns, rid=request)
                 if entry.cancelled:
                     raise ValueError("request cancelled")
                 peer_geometry = session.geometry
@@ -996,6 +1013,7 @@ class Service:
                     submitted = False
                     source_permit = "out:" + plan_digest if plan.copies else None
                     await self.authorize_plan(entry, call, plan, p_hit, plan_digest)
+                    phase = {"rid": request, "chunk": chunk.chunk, "step_id": chunk.diag_step_id}
                     job = None
                     if plan.copies:
                         submitted = True  # A lost independent-submit reply is still uncertain.
@@ -1005,7 +1023,8 @@ class Service:
                             if entry.cancelled:
                                 raise
                             job = await self.worker("submit", plan)
-                    async def settle(plan=plan, job=job, plan_digest=plan_digest, plan_timing=plan_timing):
+                    async def settle(plan=plan, job=job, plan_digest=plan_digest, plan_timing=plan_timing,
+                                     phase=phase, sample_ready_ns=chunk.diag_sample_ready_ns):
                         nonlocal submitted, failed_write
                         try:
                             completion = (await self.progress.wait(job) if job is not None
@@ -1032,12 +1051,19 @@ class Service:
                         response = await call("complete", completion=completion)
                         if response.get("error"):
                             raise ValueError(response["error"])
+                        if plan.final and sample_ready_ns is not None:
+                            pd_diag.interval("kv_handoff_wait", sample_ready_ns, **phase,
+                                             scope="sample_ready_to_complete_ack", final=True)
                         entry.pending = None
                         entry.pending_digest = None
                     inflight = asyncio.create_task(settle())
                     if chunk.final:
                         await inflight
                         break
+                    self.core.scheduler.resume_request(request)
+                    if chunk.diag_ready_ns is not None:
+                        queued = self.core.scheduler.requests[request].diag_queue_enter_ns
+                        pd_diag.interval("kv_handoff_wait", chunk.diag_ready_ns, end_ns=queued, **phase)
                 # All plans have definitive completion and D has committed the
                 # final state. No more writes can be authorized for this binding.
                 # Source-local worker/DDR retirement need not delay D's response.
@@ -1115,7 +1141,8 @@ class Service:
                                                          if continuation.parser else None),
                 constraint_spec=(ConstraintSpec.from_wire(continuation.constraint)
                                  if continuation.constraint else None),
-                worker_release_ack=entry.worker_release_ack)
+                worker_release_ack=entry.worker_release_ack,
+                diag_request_start_ns=entry.diag_request_start_ns, diag_kv_ready_ns=entry.diag_transferred_ns)
             async with aclosing(outputs):
                 async for output in outputs:
                     if output.finished:
