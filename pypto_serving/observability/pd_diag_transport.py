@@ -79,7 +79,12 @@ def set_worker_queue(queue):
 
 
 def emit(row):
-    payload = json.dumps({**row, "wall_ns": time.time_ns()}, separators=(",", ":"), allow_nan=False).encode()
+    # Pair clocks at the producer. Buffered spans can end well before emission.
+    emit_mono_ns = time.perf_counter_ns()
+    wall_ns = time.time_ns()
+    payload = json.dumps(
+        {**row, "emit_mono_ns": emit_mono_ns, "wall_ns": wall_ns}, separators=(",", ":"), allow_nan=False
+    ).encode()
     if len(payload) > MAX_RECORD_BYTES:
         return
     if _worker_queue is None:
