@@ -1,0 +1,4 @@
+interface:
+  display_name: "PyPTO Serving Benchmark"
+  short_description: "Compare PyPTO Serving throughput and tail latency on Ascend"
+  default_prompt: "Use $pypto-serving-bench to compare CPU affinity settings on one Ascend server."

@@ -33,6 +33,7 @@ from pypto_serving.config.types import (
 )
 from pypto_serving.serving.constraints import ConstraintSpec
 from pypto_serving.serving.constraints.provider import ConstraintState, XGrammarProvider
+from pypto_serving.serving.cpu_binding import bind_worker
 from pypto_serving.serving.sampling.capabilities import SamplingCapabilities
 from pypto_serving.serving.sampling.stop_rules import blocked_token_ids
 from pypto_serving.observability.decode_metrics import DecodeStepRecorder
@@ -1833,6 +1834,9 @@ def _worker_entry(
     worker = WorkerProcess(config, input_queue, output_queue, profile_output_queue, services_factory)
     try:
         num_pages = worker.init_device_and_model()
+        # L3 has forked its chip processes. Later decode threads inherit our worker mask.
+        if binding := getattr(config, "cpu_binding", None):
+            bind_worker(binding, worker.executor, config.model_id)
         sizes = worker.executor.cache_group_sizes(config.model_id)
         groups = config.resolve_runtime_config().kv_cache_groups
         if sizes and set(sizes) != {group.name for group in groups}:

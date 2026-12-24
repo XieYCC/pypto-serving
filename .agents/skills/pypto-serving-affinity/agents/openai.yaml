@@ -1,0 +1,4 @@
+interface:
+  display_name: "PyPTO Serving CPU Affinity"
+  short_description: "Plan and verify Serving and Simpler CPU pools on Ascend"
+  default_prompt: "Use $pypto-serving-affinity to preview, apply and verify native PyPTO Serving CPU affinity on the A3 host before benchmarking."

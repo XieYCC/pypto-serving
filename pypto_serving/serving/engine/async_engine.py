@@ -25,6 +25,7 @@ from pypto_serving.config.parallel import ParallelConfig
 from pypto_serving.config.types import GenerateConfig, GenerateResult, RuntimeConfig
 from pypto_serving.observability import InMemoryStatLogger, IterationStats, SchedulerStats, pd_diag
 from pypto_serving.serving.constraints import ConstraintSpec
+from pypto_serving.serving.cpu_binding import CpuBinding, plan_bindings
 from pypto_serving.serving.memory.kv_cache import KvCacheManager
 from pypto_serving.serving.reasoning import (
     OutputParserSpec, ParsedToolCall, ToolCallDelta, create_output_parser,
@@ -117,6 +118,7 @@ class EngineConfig:
     # are supported: the scheduler optimistically reserves the upper bound of
     # tokens per step and subtracts the shortfall once the worker replies.
     async_scheduling: bool | None = None
+    cpu_binding: CpuBinding | None = None
 
     def resolve_async_scheduling(self) -> bool:
         """Resolve the async-scheduling flag (default on for all executors)."""
@@ -1892,6 +1894,7 @@ class AsyncLLMEngine:
             num_speculative_tokens=config.runtime_config.num_speculative_tokens,
         )
 
+        bindings = plan_bindings(parallel.replica_device_groups, config.platform)
         for dp_rank, device_group in enumerate(parallel.replica_device_groups):
             replica_parallel = parallel.for_replica(device_group)
             replica_config = replace(
@@ -1899,6 +1902,7 @@ class AsyncLLMEngine:
                 device_id=device_group[0],
                 parallel_config=replica_parallel,
                 dp_rank=dp_rank,
+                cpu_binding=bindings.get(dp_rank),
             )
             core = core_factory(
                 config=replica_config,
