@@ -613,7 +613,7 @@ async def _generate_prompts(
     return sum(len(result.token_ids) for result in results)
 
 
-@servingbench_trace.offline
+@servingbench_trace.offline(kind="offline.stream")
 async def _generate_stream(
     engine: AsyncLLMEngine,
     prompt: str,

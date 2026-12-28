@@ -86,7 +86,7 @@ def set_worker_queue(queue):
         pd_diag.TRACE_ENABLED = True
 
 
-def emit(row):
+def emit(row, *, private=False):
     # Pair clocks at the producer. Buffered spans can end well before emission.
     emit_mono_ns = time.perf_counter_ns()
     wall_ns = time.time_ns()
@@ -95,11 +95,16 @@ def emit(row):
     ).encode()
     if len(payload) > MAX_RECORD_BYTES:
         return
-    if _worker_queue is None:
+    if private and _worker_queue is None:
+        recorder = servingbench_trace.active
+        if recorder is not None:
+            recorder.offer(payload)
+    elif _worker_queue is None:
         _ring.append(payload)
     else:
         try:
-            _worker_queue.put_nowait(payload)
+            # The old IPC contract carries bytes. Tag private records out of band.
+            _worker_queue.put_nowait((payload,) if private else payload)
         except Full:
             pass
 
@@ -109,7 +114,13 @@ def receive_worker_records(queue, process):
         try:
             while True:
                 try:
-                    _ring.append(queue.get(timeout=0.25))
+                    item = queue.get(timeout=0.25)
+                    if isinstance(item, tuple):
+                        recorder = servingbench_trace.active
+                        if recorder is not None:
+                            recorder.offer(item[0])
+                    else:
+                        _ring.append(item)
                 except Empty:
                     if not process.is_alive():
                         break

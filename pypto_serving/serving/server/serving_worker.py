@@ -58,7 +58,7 @@ from pypto_serving.serving.server.ipc import (
     encode_result,
 )
 from pypto_serving.serving.utils.prefill import pack_prefill_batch
-from pypto_serving.observability import pd_diag, pd_diag_transport
+from pypto_serving.observability import pd_diag, pd_diag_transport, servingbench_trace
 from pypto_serving.tools.profile import configure_profiler, get_profiler, profile_span
 
 if TYPE_CHECKING:
@@ -164,6 +164,8 @@ class WorkerProcess:
     _decode_metrics: DecodeStepRecorder | None = None
 
     def _decode_diag_start(self):
+        if pd_diag.SINGLE_TRACE:
+            return pd_diag.now_ns()
         if getattr(getattr(self, "config", None), "executor_kwargs", {}).get("execution_role") == "decode":
             return pd_diag.now_ns()
         return None
@@ -1703,7 +1705,7 @@ class WorkerProcess:
                 )
             return int(flat[row_idx].item())
         candidates = getattr(result, "sampling_candidates", None)
-        step_id = pd_diag.worker_step_id()
+        step_id = pd_diag.worker_step_id(request_id)
         with pd_diag.measure("sampling", rid=request_id, active=step_id is not None, step_id=step_id):
             if allow_device_topk_sampling and candidates is not None:
                 return self.sampler.sample_from_candidates(candidates, row_idx, params, request_id)
@@ -1813,10 +1815,12 @@ def _worker_entry(
     profile_output_queue: mp.Queue | None = None,
     services_factory=None,
     diagnostic_queue=None,
+    single_trace=False,
 ):
     """Entry point for the worker subprocess."""
     import signal
     signal.signal(signal.SIGINT, signal.SIG_IGN)
+    pd_diag.SINGLE_TRACE = single_trace
     pd_diag_transport.set_worker_queue(diagnostic_queue)
 
     # Spawned workers do not inherit the parent's logging config; configure a
@@ -1883,6 +1887,8 @@ def spawn_worker(config: EngineConfig, *, services_factory=None, on_starting=Non
     output_queue = ctx.Queue()
     profile_output_queue = ctx.Queue()
     diagnostic_queue = ctx.Queue(maxsize=256) if pd_diag.enabled() else None
+    if servingbench_trace.active is not None:
+        servingbench_trace.worker_link(diagnostic_queue is not None)
     ready_event = ctx.Event()
     cache_capacity = ctx.Array("q", 2 + len(config.resolve_runtime_config().kv_cache_groups))
 
@@ -1897,6 +1903,7 @@ def spawn_worker(config: EngineConfig, *, services_factory=None, on_starting=Non
             profile_output_queue,
             services_factory,
             diagnostic_queue,
+            pd_diag.SINGLE_TRACE,
         ),
         daemon=False,
     )

@@ -34,6 +34,7 @@ ROUTER_HEADERS = (ROUTER_DURATION_HEADER, ROUTER_ENTRY_MONO_HEADER, ROUTER_ENTRY
 
 
 TRACE_ENABLED = False
+SINGLE_TRACE = False
 
 
 def enabled():
@@ -146,13 +147,22 @@ def _emit(fields):
     try:
         row = {"version": 2, "event": "span", "host": _HOST, "pid": os.getpid(),
                "run_id": _RUN, "role": "prefill", **fields}
-        pd_diag_transport.emit(row)
+        if SINGLE_TRACE:
+            row["role"] = "single"
+            if row["span"] in ("forward", "sampling"):
+                row.setdefault("phase", "prefill")
+            pd_diag_transport.emit(row, private=True)
+        else:
+            pd_diag_transport.emit(row)
     except Exception:
         pass
 
 
-def worker_step_id():
+def worker_step_id(request_id=None):
     state = _WORKER_STEP.get()
+    if SINGLE_TRACE and state is not None and request_id is not None and request_id not in state[1]:
+        # Mixed batches already report decode sampling via StepResult.
+        return None
     return state[0] if state is not None else None
 
 
@@ -188,10 +198,12 @@ def worker_step(function):
     def measured(worker, cmd, *args, **kwargs):
         config = getattr(worker, "config", None)
         role = getattr(config, "executor_kwargs", {}).get("execution_role")
-        if role != "prefill" or not enabled() or not cmd.prefill_requests:
+        if (role != "prefill" and not SINGLE_TRACE) or not enabled() or not cmd.prefill_requests:
             return function(worker, cmd, *args, **kwargs)
         members = [request.request_id for request in cmd.prefill_requests]
         token = _WORKER_STEP.set((cmd.step_id, members))
+        if SINGLE_TRACE:
+            members = members + [request.request_id for request in cmd.decode_requests]
         sampled = {}
         sample_scope = _SAMPLED.set(sampled)
         try:

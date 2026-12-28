@@ -21,6 +21,7 @@ from typing import Literal
 
 from pypto_serving.config.types import GenerateConfig
 from pypto_serving.model.model_family import read_model_config
+from pypto_serving.observability import pd_diag, servingbench_trace
 from pypto_serving.observability.pd_diag_transport import install_routes as install_pd_diag_routes
 from pypto_serving.serving.constraints import ConstraintSpec
 from pypto_serving.serving.constraints.provider import XGrammarProvider
@@ -354,6 +355,8 @@ class ServingServer:
 
     async def _completions(self, request: CompletionRequest) -> StreamingResponse | JSONResponse:
         request_id = f"cmpl-{uuid.uuid4().hex[:8]}"
+        if servingbench_trace.active is not None:
+            servingbench_trace.entry("http.completions")
         _, config = self.prepare_completion(request)
         return await self.completion_response(request_id, request, config)
 
@@ -392,24 +395,27 @@ class ServingServer:
             )
             return JSONResponse(response.model_dump())
 
-    async def prepare_chat(self, request):
+    async def prepare_chat(self, request, request_id=None):
         output_parser_spec = self._output_parser_spec(request)
         constraint_spec = self._constraint_spec(request, output_parser_spec)
         if constraint_spec is not None:
             await self._preflight_constraint(constraint_spec)
-        prompt = self._apply_chat_template(
-            request.messages,
-            request.chat_template_kwargs,
-            reasoning_effort=request.reasoning_effort,
-            tools=request.tools,
-        )
+        with pd_diag.measure("chat_template", rid=request_id, active=pd_diag.SINGLE_TRACE):
+            prompt = self._apply_chat_template(
+                request.messages,
+                request.chat_template_kwargs,
+                reasoning_effort=request.reasoning_effort,
+                tools=request.tools,
+            )
         config = self._resolve_generate_config(request)
 
         return prompt, config, output_parser_spec, constraint_spec
 
     async def _chat_completions(self, request: ChatCompletionRequest) -> StreamingResponse | JSONResponse:
         request_id = f"chatcmpl-{uuid.uuid4().hex[:8]}"
-        prompt, config, output_parser_spec, constraint_spec = await self.prepare_chat(request)
+        if servingbench_trace.active is not None:
+            servingbench_trace.entry("http.chat")
+        prompt, config, output_parser_spec, constraint_spec = await self.prepare_chat(request, request_id=request_id)
         return await self.chat_response(request_id, request, prompt, config, output_parser_spec, constraint_spec)
 
     async def chat_response(self, request_id, request, prompt, config, output_parser_spec, constraint_spec):

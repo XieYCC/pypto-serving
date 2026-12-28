@@ -226,6 +226,8 @@ class _RequestContext:
     # step; only publishing is deferred (cf. vLLM's FINAL_ONLY output kind).
     stream: bool = True
     decode_timing: pd_diag.DecodeTiming | None = None
+    trace_request: servingbench_trace.Request | None = None
+    trace_step: int | None = None
     # Incremental-detokenization state (avoids re-decoding the full output each
     # step, which would be O(N^2) over a generation). detok_text is the running
     # cumulative text; the offsets bound the per-step decode window.
@@ -690,7 +692,10 @@ class ReplicaEngineCore:
             )
             self._request_contexts[request_id] = ctx
             try:
-                self.scheduler.add_request(request)
+                if pd_diag.SINGLE_TRACE:
+                    ctx.trace_request = servingbench_trace.admit(self.scheduler, request)
+                else:
+                    self.scheduler.add_request(request)
             except BaseException:
                 self._request_contexts.pop(request_id, None)
                 raise
@@ -943,17 +948,14 @@ class ReplicaEngineCore:
         if getattr(self, "_executor_fatal_error", None) is not None:
             return False
         config = getattr(self.scheduler, "config", None)
-        schedule_start = pd_diag.now_ns() if getattr(config, "stop_after_prefill", False) else None
-        trace = servingbench_trace.active
-        local_start = time.perf_counter_ns() if trace is not None and trace.role == "single" else None
+        timed = pd_diag.SINGLE_TRACE or getattr(config, "stop_after_prefill", False)
+        schedule_start = pd_diag.now_ns() if timed else None
         with pd_diag.schedule_parts(schedule_start is not None) as parts:
             with profile_span("scheduler.schedule", cat="scheduler"):
                 scheduler_output = self.scheduler.schedule(
                     allow_reject_stalled=not self._batch_queue
                 )
         schedule_end = pd_diag.now_ns() if schedule_start is not None else None
-        if local_start is not None and scheduler_output.scheduled_requests:
-            trace.schedule(local_start, scheduler_output, self._step_counter + 1)
         for request_id, reason in scheduler_output.rejected_requests.items():
             logger.warning("request %s rejected during scheduling: %s", request_id, reason)
             ctx = self._request_contexts.get(request_id)
@@ -1082,6 +1084,11 @@ class ReplicaEngineCore:
             scheduler_output.diag_result_ns = received
             submitted = scheduler_output.diag_submit_ns
             worker_bounds = step_result.worker_interval_ns
+            if pd_diag.SINGLE_TRACE:
+                servingbench_trace.step_result(scheduler_output, step_result, self._request_contexts)
+                # Prepared decode can bypass _execute_step. Its dispatch clock
+                # is taken immediately before executor dispatch in the worker.
+                worker_bounds = worker_bounds or step_result.decode_forward_ns
             # Both processes use the same host monotonic clock. The step ID
             # has already been validated against the in-flight command.
             if worker_bounds and submitted is not None and received is not None:
@@ -1457,7 +1464,10 @@ class ReplicaEngineCore:
                 output_count = len(ctx.request.output_token_ids)
             previous_text = ctx.detok_text
             timing = ctx.decode_timing
-            if timing is None:
+            if pd_diag.SINGLE_TRACE and ctx.trace_request is not None:
+                with pd_diag.measure("detokenizer", rid=req_output.request_id, step_id=ctx.trace_step):
+                    text = self._detokenize_incrementally(ctx, end_offset=output_count)
+            elif timing is None:
                 text = self._detokenize_incrementally(ctx, end_offset=output_count)
             else:
                 with timing.detokenizer(req_output.new_token_id is not None):
@@ -1583,6 +1593,9 @@ class ReplicaEngineCore:
                 stat_logger.finish_request(
                     engine_index, req_output.request_id, req_output.finish_reason,
                 )
+
+            if pd_diag.SINGLE_TRACE and ctx.trace_request is not None and req_output.new_token_id is not None:
+                servingbench_trace.generated(ctx.trace_request, output_count, ctx.trace_step)
 
             # Non-streaming requests only need the final output: suppress
             # intermediate ones to save a queue push and HTTP-coroutine wake-up
@@ -1988,7 +2001,7 @@ class AsyncLLMEngine:
     def pending_token_load(self) -> int:
         return sum(core.pending_token_load() for core in self._cores)
 
-    @servingbench_trace.offline
+    @servingbench_trace.offline(kind="offline.batch")
     async def generate_result(
         self,
         prompt: str,
@@ -2064,7 +2077,10 @@ class AsyncLLMEngine:
         servingbench_trace.bind(request_id)
         arrival_monotonic = time.monotonic()
         replica_idx = self._select_replica()
-        prompt_token_ids = self._tokenize_prompt(prompt)
+        if pd_diag.SINGLE_TRACE:
+            prompt_token_ids = servingbench_trace.tokenize(request_id, self._tokenize_prompt, prompt)
+        else:
+            prompt_token_ids = self._tokenize_prompt(prompt)
         self.metrics.start_request(
             replica_idx,
             request_id,
