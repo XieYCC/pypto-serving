@@ -1,0 +1,4519 @@
+{
+ "generated_at": "2026-12-28T16:29:11+00:00",
+ "repo": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+ "revision": "1589ebaad349c28fa53ee02584ff0b48c1728522",
+ "index_url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/resolve/1589ebaad349c28fa53ee02584ff0b48c1728522/model.safetensors.index.json",
+ "shards_in_index": 48,
+ "tensors_in_index": 96085,
+ "headers_read": 45,
+ "headers_refused": {},
+ "families": {
+  "vision": {
+   "tensors": 259,
+   "bytes": 823685120,
+   "measured": 259
+  },
+  "aligner": {
+   "tensors": 4,
+   "bytes": 146821120,
+   "measured": 4
+  },
+  "image_bounds": {
+   "tensors": 3,
+   "bytes": 30720,
+   "measured": 3
+  },
+  "trunk_bias_vl": {
+   "tensors": 40,
+   "bytes": 61440,
+   "measured": 40
+  },
+  "mtp_bias_vl": {
+   "tensors": 3,
+   "bytes": 1536,
+   "measured": 3
+  },
+  "gate_bias": {
+   "tensors": 40,
+   "bytes": 61440,
+   "measured": 40
+  },
+  "gate_weight": {
+   "tensors": 40,
+   "bytes": 157286400,
+   "measured": 40
+  },
+  "embedding": {
+   "tensors": 1,
+   "bytes": 1323827200,
+   "measured": 1
+  }
+ },
+ "required_tensors": 309,
+ "required_bytes": 970599936,
+ "required_mib": 925.64,
+ "tensors": {
+  "aligner.w1.bias": {
+   "shard": "model-00001-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5120
+   ],
+   "bytes": 10240,
+   "measured": true,
+   "family": "aligner",
+   "required": true
+  },
+  "aligner.w1.weight": {
+   "shard": "model-00001-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5120,
+    9216
+   ],
+   "bytes": 94371840,
+   "measured": true,
+   "family": "aligner",
+   "required": true
+  },
+  "aligner.w2.bias": {
+   "shard": "model-00001-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5120
+   ],
+   "bytes": 10240,
+   "measured": true,
+   "family": "aligner",
+   "required": true
+  },
+  "aligner.w2.weight": {
+   "shard": "model-00001-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5120,
+    5120
+   ],
+   "bytes": 52428800,
+   "measured": true,
+   "family": "aligner",
+   "required": true
+  },
+  "embed.weight": {
+   "shard": "model-00002-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    129280,
+    5120
+   ],
+   "bytes": 1323827200,
+   "measured": true,
+   "family": "embedding",
+   "required": false
+  },
+  "image_end": {
+   "shard": "model-00002-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5120
+   ],
+   "bytes": 10240,
+   "measured": true,
+   "family": "image_bounds",
+   "required": true
+  },
+  "image_newline": {
+   "shard": "model-00002-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5120
+   ],
+   "bytes": 10240,
+   "measured": true,
+   "family": "image_bounds",
+   "required": true
+  },
+  "image_start": {
+   "shard": "model-00002-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5120
+   ],
+   "bytes": 10240,
+   "measured": true,
+   "family": "image_bounds",
+   "required": true
+  },
+  "layers.0.ffn.gate.bias": {
+   "shard": "model-00003-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.0.ffn.gate.bias_vl": {
+   "shard": "model-00003-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.0.ffn.gate.weight": {
+   "shard": "model-00003-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.1.ffn.gate.bias": {
+   "shard": "model-00004-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.1.ffn.gate.bias_vl": {
+   "shard": "model-00004-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.1.ffn.gate.weight": {
+   "shard": "model-00004-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.10.ffn.gate.bias": {
+   "shard": "model-00013-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.10.ffn.gate.bias_vl": {
+   "shard": "model-00013-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.10.ffn.gate.weight": {
+   "shard": "model-00013-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.11.ffn.gate.bias": {
+   "shard": "model-00014-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.11.ffn.gate.bias_vl": {
+   "shard": "model-00014-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.11.ffn.gate.weight": {
+   "shard": "model-00014-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.12.ffn.gate.bias": {
+   "shard": "model-00015-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.12.ffn.gate.bias_vl": {
+   "shard": "model-00015-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.12.ffn.gate.weight": {
+   "shard": "model-00015-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.13.ffn.gate.bias": {
+   "shard": "model-00016-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.13.ffn.gate.bias_vl": {
+   "shard": "model-00016-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.13.ffn.gate.weight": {
+   "shard": "model-00016-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.14.ffn.gate.bias": {
+   "shard": "model-00017-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.14.ffn.gate.bias_vl": {
+   "shard": "model-00017-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.14.ffn.gate.weight": {
+   "shard": "model-00017-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.15.ffn.gate.bias": {
+   "shard": "model-00018-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.15.ffn.gate.bias_vl": {
+   "shard": "model-00018-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.15.ffn.gate.weight": {
+   "shard": "model-00018-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.16.ffn.gate.bias": {
+   "shard": "model-00019-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.16.ffn.gate.bias_vl": {
+   "shard": "model-00019-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.16.ffn.gate.weight": {
+   "shard": "model-00019-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.17.ffn.gate.bias": {
+   "shard": "model-00020-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.17.ffn.gate.bias_vl": {
+   "shard": "model-00020-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.17.ffn.gate.weight": {
+   "shard": "model-00020-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.18.ffn.gate.bias": {
+   "shard": "model-00021-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.18.ffn.gate.bias_vl": {
+   "shard": "model-00021-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.18.ffn.gate.weight": {
+   "shard": "model-00021-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.19.ffn.gate.bias": {
+   "shard": "model-00022-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.19.ffn.gate.bias_vl": {
+   "shard": "model-00022-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.19.ffn.gate.weight": {
+   "shard": "model-00022-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.2.ffn.gate.bias": {
+   "shard": "model-00005-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.2.ffn.gate.bias_vl": {
+   "shard": "model-00005-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.2.ffn.gate.weight": {
+   "shard": "model-00005-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.20.ffn.gate.bias": {
+   "shard": "model-00023-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.20.ffn.gate.bias_vl": {
+   "shard": "model-00023-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.20.ffn.gate.weight": {
+   "shard": "model-00023-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.21.ffn.gate.bias": {
+   "shard": "model-00024-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.21.ffn.gate.bias_vl": {
+   "shard": "model-00024-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.21.ffn.gate.weight": {
+   "shard": "model-00024-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.22.ffn.gate.bias": {
+   "shard": "model-00025-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.22.ffn.gate.bias_vl": {
+   "shard": "model-00025-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.22.ffn.gate.weight": {
+   "shard": "model-00025-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.23.ffn.gate.bias": {
+   "shard": "model-00026-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.23.ffn.gate.bias_vl": {
+   "shard": "model-00026-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.23.ffn.gate.weight": {
+   "shard": "model-00026-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.24.ffn.gate.bias": {
+   "shard": "model-00027-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.24.ffn.gate.bias_vl": {
+   "shard": "model-00027-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.24.ffn.gate.weight": {
+   "shard": "model-00027-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.25.ffn.gate.bias": {
+   "shard": "model-00028-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.25.ffn.gate.bias_vl": {
+   "shard": "model-00028-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.25.ffn.gate.weight": {
+   "shard": "model-00028-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.26.ffn.gate.bias": {
+   "shard": "model-00029-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.26.ffn.gate.bias_vl": {
+   "shard": "model-00029-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.26.ffn.gate.weight": {
+   "shard": "model-00029-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.27.ffn.gate.bias": {
+   "shard": "model-00030-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.27.ffn.gate.bias_vl": {
+   "shard": "model-00030-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.27.ffn.gate.weight": {
+   "shard": "model-00030-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.28.ffn.gate.bias": {
+   "shard": "model-00031-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.28.ffn.gate.bias_vl": {
+   "shard": "model-00031-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.28.ffn.gate.weight": {
+   "shard": "model-00031-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.29.ffn.gate.bias": {
+   "shard": "model-00032-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.29.ffn.gate.bias_vl": {
+   "shard": "model-00032-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.29.ffn.gate.weight": {
+   "shard": "model-00032-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.3.ffn.gate.bias": {
+   "shard": "model-00006-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.3.ffn.gate.bias_vl": {
+   "shard": "model-00006-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.3.ffn.gate.weight": {
+   "shard": "model-00006-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.30.ffn.gate.bias": {
+   "shard": "model-00033-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.30.ffn.gate.bias_vl": {
+   "shard": "model-00033-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.30.ffn.gate.weight": {
+   "shard": "model-00033-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.31.ffn.gate.bias": {
+   "shard": "model-00034-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.31.ffn.gate.bias_vl": {
+   "shard": "model-00034-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.31.ffn.gate.weight": {
+   "shard": "model-00034-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.32.ffn.gate.bias": {
+   "shard": "model-00035-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.32.ffn.gate.bias_vl": {
+   "shard": "model-00035-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.32.ffn.gate.weight": {
+   "shard": "model-00035-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.33.ffn.gate.bias": {
+   "shard": "model-00036-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.33.ffn.gate.bias_vl": {
+   "shard": "model-00036-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.33.ffn.gate.weight": {
+   "shard": "model-00036-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.34.ffn.gate.bias": {
+   "shard": "model-00037-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.34.ffn.gate.bias_vl": {
+   "shard": "model-00037-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.34.ffn.gate.weight": {
+   "shard": "model-00037-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.35.ffn.gate.bias": {
+   "shard": "model-00038-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.35.ffn.gate.bias_vl": {
+   "shard": "model-00038-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.35.ffn.gate.weight": {
+   "shard": "model-00038-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.36.ffn.gate.bias": {
+   "shard": "model-00039-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.36.ffn.gate.bias_vl": {
+   "shard": "model-00039-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.36.ffn.gate.weight": {
+   "shard": "model-00039-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.37.ffn.gate.bias": {
+   "shard": "model-00040-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.37.ffn.gate.bias_vl": {
+   "shard": "model-00040-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.37.ffn.gate.weight": {
+   "shard": "model-00040-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.38.ffn.gate.bias": {
+   "shard": "model-00041-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.38.ffn.gate.bias_vl": {
+   "shard": "model-00041-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.38.ffn.gate.weight": {
+   "shard": "model-00041-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.39.ffn.gate.bias": {
+   "shard": "model-00042-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.39.ffn.gate.bias_vl": {
+   "shard": "model-00042-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.39.ffn.gate.weight": {
+   "shard": "model-00042-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.4.ffn.gate.bias": {
+   "shard": "model-00007-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.4.ffn.gate.bias_vl": {
+   "shard": "model-00007-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.4.ffn.gate.weight": {
+   "shard": "model-00007-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.5.ffn.gate.bias": {
+   "shard": "model-00008-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.5.ffn.gate.bias_vl": {
+   "shard": "model-00008-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.5.ffn.gate.weight": {
+   "shard": "model-00008-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.6.ffn.gate.bias": {
+   "shard": "model-00009-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.6.ffn.gate.bias_vl": {
+   "shard": "model-00009-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.6.ffn.gate.weight": {
+   "shard": "model-00009-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.7.ffn.gate.bias": {
+   "shard": "model-00010-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.7.ffn.gate.bias_vl": {
+   "shard": "model-00010-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.7.ffn.gate.weight": {
+   "shard": "model-00010-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.8.ffn.gate.bias": {
+   "shard": "model-00011-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.8.ffn.gate.bias_vl": {
+   "shard": "model-00011-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.8.ffn.gate.weight": {
+   "shard": "model-00011-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "layers.9.ffn.gate.bias": {
+   "shard": "model-00012-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "gate_bias",
+   "required": false
+  },
+  "layers.9.ffn.gate.bias_vl": {
+   "shard": "model-00012-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    384
+   ],
+   "bytes": 1536,
+   "measured": true,
+   "family": "trunk_bias_vl",
+   "required": true
+  },
+  "layers.9.ffn.gate.weight": {
+   "shard": "model-00012-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    384,
+    5120
+   ],
+   "bytes": 3932160,
+   "measured": true,
+   "family": "gate_weight",
+   "required": false
+  },
+  "mtp.0.ffn.gate.bias_vl": {
+   "shard": "model-00044-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    128
+   ],
+   "bytes": 512,
+   "measured": true,
+   "family": "mtp_bias_vl",
+   "required": true
+  },
+  "mtp.1.ffn.gate.bias_vl": {
+   "shard": "model-00045-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    128
+   ],
+   "bytes": 512,
+   "measured": true,
+   "family": "mtp_bias_vl",
+   "required": true
+  },
+  "mtp.2.ffn.gate.bias_vl": {
+   "shard": "model-00046-of-00048.safetensors",
+   "dtype": "F32",
+   "shape": [
+    128
+   ],
+   "bytes": 512,
+   "measured": true,
+   "family": "mtp_bias_vl",
+   "required": true
+  },
+  "vision.blocks.0.attn.wo.bias": {
+   "shard": "model-00003-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.0.attn.wo.weight": {
+   "shard": "model-00003-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.0.attn.wqkv.bias": {
+   "shard": "model-00003-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.0.attn.wqkv.weight": {
+   "shard": "model-00003-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.0.mlp.w1.weight": {
+   "shard": "model-00003-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.0.mlp.w2.weight": {
+   "shard": "model-00003-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.0.norm1.weight": {
+   "shard": "model-00003-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.0.norm2.weight": {
+   "shard": "model-00003-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.1.attn.wo.bias": {
+   "shard": "model-00004-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.1.attn.wo.weight": {
+   "shard": "model-00004-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.1.attn.wqkv.bias": {
+   "shard": "model-00004-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.1.attn.wqkv.weight": {
+   "shard": "model-00004-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.1.mlp.w1.weight": {
+   "shard": "model-00004-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.1.mlp.w2.weight": {
+   "shard": "model-00004-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.1.norm1.weight": {
+   "shard": "model-00004-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.1.norm2.weight": {
+   "shard": "model-00004-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.10.attn.wo.bias": {
+   "shard": "model-00013-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.10.attn.wo.weight": {
+   "shard": "model-00013-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.10.attn.wqkv.bias": {
+   "shard": "model-00013-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.10.attn.wqkv.weight": {
+   "shard": "model-00013-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.10.mlp.w1.weight": {
+   "shard": "model-00013-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.10.mlp.w2.weight": {
+   "shard": "model-00013-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.10.norm1.weight": {
+   "shard": "model-00013-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.10.norm2.weight": {
+   "shard": "model-00013-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.11.attn.wo.bias": {
+   "shard": "model-00014-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.11.attn.wo.weight": {
+   "shard": "model-00014-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.11.attn.wqkv.bias": {
+   "shard": "model-00014-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.11.attn.wqkv.weight": {
+   "shard": "model-00014-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.11.mlp.w1.weight": {
+   "shard": "model-00014-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.11.mlp.w2.weight": {
+   "shard": "model-00014-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.11.norm1.weight": {
+   "shard": "model-00014-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.11.norm2.weight": {
+   "shard": "model-00014-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.12.attn.wo.bias": {
+   "shard": "model-00015-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.12.attn.wo.weight": {
+   "shard": "model-00015-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.12.attn.wqkv.bias": {
+   "shard": "model-00015-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.12.attn.wqkv.weight": {
+   "shard": "model-00015-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.12.mlp.w1.weight": {
+   "shard": "model-00015-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.12.mlp.w2.weight": {
+   "shard": "model-00015-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.12.norm1.weight": {
+   "shard": "model-00015-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.12.norm2.weight": {
+   "shard": "model-00015-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.13.attn.wo.bias": {
+   "shard": "model-00016-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.13.attn.wo.weight": {
+   "shard": "model-00016-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.13.attn.wqkv.bias": {
+   "shard": "model-00016-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.13.attn.wqkv.weight": {
+   "shard": "model-00016-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.13.mlp.w1.weight": {
+   "shard": "model-00016-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.13.mlp.w2.weight": {
+   "shard": "model-00016-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.13.norm1.weight": {
+   "shard": "model-00016-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.13.norm2.weight": {
+   "shard": "model-00016-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.14.attn.wo.bias": {
+   "shard": "model-00017-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.14.attn.wo.weight": {
+   "shard": "model-00017-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.14.attn.wqkv.bias": {
+   "shard": "model-00017-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.14.attn.wqkv.weight": {
+   "shard": "model-00017-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.14.mlp.w1.weight": {
+   "shard": "model-00017-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.14.mlp.w2.weight": {
+   "shard": "model-00017-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.14.norm1.weight": {
+   "shard": "model-00017-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.14.norm2.weight": {
+   "shard": "model-00017-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.15.attn.wo.bias": {
+   "shard": "model-00018-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.15.attn.wo.weight": {
+   "shard": "model-00018-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.15.attn.wqkv.bias": {
+   "shard": "model-00018-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.15.attn.wqkv.weight": {
+   "shard": "model-00018-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.15.mlp.w1.weight": {
+   "shard": "model-00018-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.15.mlp.w2.weight": {
+   "shard": "model-00018-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.15.norm1.weight": {
+   "shard": "model-00018-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.15.norm2.weight": {
+   "shard": "model-00018-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.16.attn.wo.bias": {
+   "shard": "model-00019-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.16.attn.wo.weight": {
+   "shard": "model-00019-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.16.attn.wqkv.bias": {
+   "shard": "model-00019-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.16.attn.wqkv.weight": {
+   "shard": "model-00019-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.16.mlp.w1.weight": {
+   "shard": "model-00019-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.16.mlp.w2.weight": {
+   "shard": "model-00019-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.16.norm1.weight": {
+   "shard": "model-00019-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.16.norm2.weight": {
+   "shard": "model-00019-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.17.attn.wo.bias": {
+   "shard": "model-00020-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.17.attn.wo.weight": {
+   "shard": "model-00020-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.17.attn.wqkv.bias": {
+   "shard": "model-00020-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.17.attn.wqkv.weight": {
+   "shard": "model-00020-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.17.mlp.w1.weight": {
+   "shard": "model-00020-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.17.mlp.w2.weight": {
+   "shard": "model-00020-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.17.norm1.weight": {
+   "shard": "model-00020-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.17.norm2.weight": {
+   "shard": "model-00020-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.18.attn.wo.bias": {
+   "shard": "model-00021-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.18.attn.wo.weight": {
+   "shard": "model-00021-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.18.attn.wqkv.bias": {
+   "shard": "model-00021-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.18.attn.wqkv.weight": {
+   "shard": "model-00021-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.18.mlp.w1.weight": {
+   "shard": "model-00021-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.18.mlp.w2.weight": {
+   "shard": "model-00021-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.18.norm1.weight": {
+   "shard": "model-00021-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.18.norm2.weight": {
+   "shard": "model-00021-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.19.attn.wo.bias": {
+   "shard": "model-00022-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.19.attn.wo.weight": {
+   "shard": "model-00022-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.19.attn.wqkv.bias": {
+   "shard": "model-00022-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.19.attn.wqkv.weight": {
+   "shard": "model-00022-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.19.mlp.w1.weight": {
+   "shard": "model-00022-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.19.mlp.w2.weight": {
+   "shard": "model-00022-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.19.norm1.weight": {
+   "shard": "model-00022-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.19.norm2.weight": {
+   "shard": "model-00022-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.2.attn.wo.bias": {
+   "shard": "model-00005-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.2.attn.wo.weight": {
+   "shard": "model-00005-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.2.attn.wqkv.bias": {
+   "shard": "model-00005-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.2.attn.wqkv.weight": {
+   "shard": "model-00005-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.2.mlp.w1.weight": {
+   "shard": "model-00005-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.2.mlp.w2.weight": {
+   "shard": "model-00005-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.2.norm1.weight": {
+   "shard": "model-00005-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.2.norm2.weight": {
+   "shard": "model-00005-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.20.attn.wo.bias": {
+   "shard": "model-00023-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.20.attn.wo.weight": {
+   "shard": "model-00023-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.20.attn.wqkv.bias": {
+   "shard": "model-00023-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.20.attn.wqkv.weight": {
+   "shard": "model-00023-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.20.mlp.w1.weight": {
+   "shard": "model-00023-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.20.mlp.w2.weight": {
+   "shard": "model-00023-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.20.norm1.weight": {
+   "shard": "model-00023-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.20.norm2.weight": {
+   "shard": "model-00023-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.21.attn.wo.bias": {
+   "shard": "model-00024-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.21.attn.wo.weight": {
+   "shard": "model-00024-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.21.attn.wqkv.bias": {
+   "shard": "model-00024-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.21.attn.wqkv.weight": {
+   "shard": "model-00024-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.21.mlp.w1.weight": {
+   "shard": "model-00024-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.21.mlp.w2.weight": {
+   "shard": "model-00024-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.21.norm1.weight": {
+   "shard": "model-00024-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.21.norm2.weight": {
+   "shard": "model-00024-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.22.attn.wo.bias": {
+   "shard": "model-00025-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.22.attn.wo.weight": {
+   "shard": "model-00025-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.22.attn.wqkv.bias": {
+   "shard": "model-00025-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.22.attn.wqkv.weight": {
+   "shard": "model-00025-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.22.mlp.w1.weight": {
+   "shard": "model-00025-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.22.mlp.w2.weight": {
+   "shard": "model-00025-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.22.norm1.weight": {
+   "shard": "model-00025-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.22.norm2.weight": {
+   "shard": "model-00025-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.23.attn.wo.bias": {
+   "shard": "model-00026-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.23.attn.wo.weight": {
+   "shard": "model-00026-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.23.attn.wqkv.bias": {
+   "shard": "model-00026-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.23.attn.wqkv.weight": {
+   "shard": "model-00026-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.23.mlp.w1.weight": {
+   "shard": "model-00026-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.23.mlp.w2.weight": {
+   "shard": "model-00026-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.23.norm1.weight": {
+   "shard": "model-00026-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.23.norm2.weight": {
+   "shard": "model-00026-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.24.attn.wo.bias": {
+   "shard": "model-00027-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.24.attn.wo.weight": {
+   "shard": "model-00027-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.24.attn.wqkv.bias": {
+   "shard": "model-00027-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.24.attn.wqkv.weight": {
+   "shard": "model-00027-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.24.mlp.w1.weight": {
+   "shard": "model-00027-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.24.mlp.w2.weight": {
+   "shard": "model-00027-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.24.norm1.weight": {
+   "shard": "model-00027-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.24.norm2.weight": {
+   "shard": "model-00027-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.25.attn.wo.bias": {
+   "shard": "model-00028-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.25.attn.wo.weight": {
+   "shard": "model-00028-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.25.attn.wqkv.bias": {
+   "shard": "model-00028-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.25.attn.wqkv.weight": {
+   "shard": "model-00028-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.25.mlp.w1.weight": {
+   "shard": "model-00028-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.25.mlp.w2.weight": {
+   "shard": "model-00028-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.25.norm1.weight": {
+   "shard": "model-00028-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.25.norm2.weight": {
+   "shard": "model-00028-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.26.attn.wo.bias": {
+   "shard": "model-00029-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.26.attn.wo.weight": {
+   "shard": "model-00029-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.26.attn.wqkv.bias": {
+   "shard": "model-00029-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.26.attn.wqkv.weight": {
+   "shard": "model-00029-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.26.mlp.w1.weight": {
+   "shard": "model-00029-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.26.mlp.w2.weight": {
+   "shard": "model-00029-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.26.norm1.weight": {
+   "shard": "model-00029-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.26.norm2.weight": {
+   "shard": "model-00029-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.27.attn.wo.bias": {
+   "shard": "model-00030-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.27.attn.wo.weight": {
+   "shard": "model-00030-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.27.attn.wqkv.bias": {
+   "shard": "model-00030-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.27.attn.wqkv.weight": {
+   "shard": "model-00030-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.27.mlp.w1.weight": {
+   "shard": "model-00030-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.27.mlp.w2.weight": {
+   "shard": "model-00030-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.27.norm1.weight": {
+   "shard": "model-00030-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.27.norm2.weight": {
+   "shard": "model-00030-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.28.attn.wo.bias": {
+   "shard": "model-00031-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.28.attn.wo.weight": {
+   "shard": "model-00031-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.28.attn.wqkv.bias": {
+   "shard": "model-00031-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.28.attn.wqkv.weight": {
+   "shard": "model-00031-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.28.mlp.w1.weight": {
+   "shard": "model-00031-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.28.mlp.w2.weight": {
+   "shard": "model-00031-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.28.norm1.weight": {
+   "shard": "model-00031-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.28.norm2.weight": {
+   "shard": "model-00031-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.29.attn.wo.bias": {
+   "shard": "model-00032-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.29.attn.wo.weight": {
+   "shard": "model-00032-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.29.attn.wqkv.bias": {
+   "shard": "model-00032-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.29.attn.wqkv.weight": {
+   "shard": "model-00032-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.29.mlp.w1.weight": {
+   "shard": "model-00032-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.29.mlp.w2.weight": {
+   "shard": "model-00032-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.29.norm1.weight": {
+   "shard": "model-00032-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.29.norm2.weight": {
+   "shard": "model-00032-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.3.attn.wo.bias": {
+   "shard": "model-00006-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.3.attn.wo.weight": {
+   "shard": "model-00006-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.3.attn.wqkv.bias": {
+   "shard": "model-00006-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.3.attn.wqkv.weight": {
+   "shard": "model-00006-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.3.mlp.w1.weight": {
+   "shard": "model-00006-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.3.mlp.w2.weight": {
+   "shard": "model-00006-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.3.norm1.weight": {
+   "shard": "model-00006-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.3.norm2.weight": {
+   "shard": "model-00006-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.30.attn.wo.bias": {
+   "shard": "model-00033-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.30.attn.wo.weight": {
+   "shard": "model-00033-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.30.attn.wqkv.bias": {
+   "shard": "model-00033-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.30.attn.wqkv.weight": {
+   "shard": "model-00033-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.30.mlp.w1.weight": {
+   "shard": "model-00033-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.30.mlp.w2.weight": {
+   "shard": "model-00033-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.30.norm1.weight": {
+   "shard": "model-00033-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.30.norm2.weight": {
+   "shard": "model-00033-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.31.attn.wo.bias": {
+   "shard": "model-00034-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.31.attn.wo.weight": {
+   "shard": "model-00034-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.31.attn.wqkv.bias": {
+   "shard": "model-00034-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.31.attn.wqkv.weight": {
+   "shard": "model-00034-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.31.mlp.w1.weight": {
+   "shard": "model-00034-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.31.mlp.w2.weight": {
+   "shard": "model-00034-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.31.norm1.weight": {
+   "shard": "model-00034-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.31.norm2.weight": {
+   "shard": "model-00034-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.4.attn.wo.bias": {
+   "shard": "model-00007-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.4.attn.wo.weight": {
+   "shard": "model-00007-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.4.attn.wqkv.bias": {
+   "shard": "model-00007-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.4.attn.wqkv.weight": {
+   "shard": "model-00007-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.4.mlp.w1.weight": {
+   "shard": "model-00007-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.4.mlp.w2.weight": {
+   "shard": "model-00007-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.4.norm1.weight": {
+   "shard": "model-00007-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.4.norm2.weight": {
+   "shard": "model-00007-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.5.attn.wo.bias": {
+   "shard": "model-00008-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.5.attn.wo.weight": {
+   "shard": "model-00008-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.5.attn.wqkv.bias": {
+   "shard": "model-00008-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.5.attn.wqkv.weight": {
+   "shard": "model-00008-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.5.mlp.w1.weight": {
+   "shard": "model-00008-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.5.mlp.w2.weight": {
+   "shard": "model-00008-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.5.norm1.weight": {
+   "shard": "model-00008-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.5.norm2.weight": {
+   "shard": "model-00008-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.6.attn.wo.bias": {
+   "shard": "model-00009-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.6.attn.wo.weight": {
+   "shard": "model-00009-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.6.attn.wqkv.bias": {
+   "shard": "model-00009-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.6.attn.wqkv.weight": {
+   "shard": "model-00009-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.6.mlp.w1.weight": {
+   "shard": "model-00009-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.6.mlp.w2.weight": {
+   "shard": "model-00009-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.6.norm1.weight": {
+   "shard": "model-00009-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.6.norm2.weight": {
+   "shard": "model-00009-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.7.attn.wo.bias": {
+   "shard": "model-00010-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.7.attn.wo.weight": {
+   "shard": "model-00010-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.7.attn.wqkv.bias": {
+   "shard": "model-00010-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.7.attn.wqkv.weight": {
+   "shard": "model-00010-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.7.mlp.w1.weight": {
+   "shard": "model-00010-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.7.mlp.w2.weight": {
+   "shard": "model-00010-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.7.norm1.weight": {
+   "shard": "model-00010-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.7.norm2.weight": {
+   "shard": "model-00010-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.8.attn.wo.bias": {
+   "shard": "model-00011-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.8.attn.wo.weight": {
+   "shard": "model-00011-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.8.attn.wqkv.bias": {
+   "shard": "model-00011-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.8.attn.wqkv.weight": {
+   "shard": "model-00011-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.8.mlp.w1.weight": {
+   "shard": "model-00011-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.8.mlp.w2.weight": {
+   "shard": "model-00011-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.8.norm1.weight": {
+   "shard": "model-00011-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.8.norm2.weight": {
+   "shard": "model-00011-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.9.attn.wo.bias": {
+   "shard": "model-00012-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.9.attn.wo.weight": {
+   "shard": "model-00012-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    1024
+   ],
+   "bytes": 2097152,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.9.attn.wqkv.bias": {
+   "shard": "model-00012-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072
+   ],
+   "bytes": 6144,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.9.attn.wqkv.weight": {
+   "shard": "model-00012-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    3072,
+    1024
+   ],
+   "bytes": 6291456,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.9.mlp.w1.weight": {
+   "shard": "model-00012-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    5632,
+    1024
+   ],
+   "bytes": 11534336,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.9.mlp.w2.weight": {
+   "shard": "model-00012-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    2816
+   ],
+   "bytes": 5767168,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.9.norm1.weight": {
+   "shard": "model-00012-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.blocks.9.norm2.weight": {
+   "shard": "model-00012-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.norm.weight": {
+   "shard": "model-00001-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.patch_embed.proj.bias": {
+   "shard": "model-00001-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024
+   ],
+   "bytes": 2048,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  },
+  "vision.patch_embed.proj.weight": {
+   "shard": "model-00001-of-00048.safetensors",
+   "dtype": "BF16",
+   "shape": [
+    1024,
+    588
+   ],
+   "bytes": 1204224,
+   "measured": true,
+   "family": "vision",
+   "required": true
+  }
+ }
+}

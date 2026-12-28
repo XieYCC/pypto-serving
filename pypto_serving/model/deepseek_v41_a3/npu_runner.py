@@ -575,6 +575,7 @@ class A3ModelRunner:
         ring_dep_pool=None,
         ring_task_window=None,
         lib_root: str | Path | None = None,
+        visual_prefill: bool = False,
     ):
         if len(device_ids) != ep_size or len(set(device_ids)) != ep_size:
             raise ValueError(f"DeepSeek V4.1 A3 serving requires {ep_size} distinct devices")
@@ -598,7 +599,7 @@ class A3ModelRunner:
         self.engram_storage = engram_storage
         self.speculative = num_speculative_tokens == DSPARK_SPEC_TOKENS
         self.device_engram_forward = engram_storage == "device"
-        self.device_embedding = True
+        self.device_embedding = not visual_prefill
         self.has_draft_cache = self.speculative or self.capture_prefill_tail
         self.tp_size = tp_size
         self.dp_size = dp_size
@@ -1946,7 +1947,20 @@ class A3ModelRunner:
 
                 token_tensor = torch.tensor(all_tokens, dtype=torch.int64)
                 use_device_embed = bool(getattr(self, "device_embedding", False))
-                emb = None if use_device_embed else self.weights.lookup_rows(token_tensor)
+                emb = None
+                if batch.input_embeddings is not None:
+                    if use_device_embed:
+                        raise ValueError("external embeddings require the host-embedding runner mode")
+                    if any(batch.prefix_cache_hit_tokens):
+                        raise ValueError("external embeddings cannot use bounded prefix replay")
+                    emb = torch.cat([
+                        batch.input_embeddings[batch.chunk_offsets[row]:batch.chunk_offsets[row] + len(chunk)]
+                        for _rid, row, _start, _prompt, chunk, _tables, _terminal in group
+                    ])
+                    if emb.shape != (count, V41_A3_DEFAULTS.hidden_size) or emb.dtype != torch.bfloat16:
+                        raise ValueError("external embeddings do not match A3 prefill rows")
+                elif not use_device_embed:
+                    emb = self.weights.lookup_rows(token_tensor)
                 w_slots, w_indices = _prefill_window_indices(
                     positions, query_ends, window_tables, origins=encoder_origins
                 )
@@ -2044,7 +2058,7 @@ class A3ModelRunner:
             pending.wait_scratch_released()
 
     def dispatch_prepared_prefill(
-        self, batch: PrefillBatch, prepared: PreparedPrefillSlot
+        self, batch: PrefillBatch, prepared: PreparedPrefillSlot, *, _image_bias=None
     ) -> PendingPrefill:
         """Bind request state slots and Engram hashes on device lane, then submit non-blocking."""
         with profile_span("a3.dispatch_prefill", args={"slot": prepared.buffer_slot}):
@@ -2119,6 +2133,10 @@ class A3ModelRunner:
                             self.cache_layout.window_usable_blocks, origin=origin, bounded=bounded,
                         )
                         offset += len(chunk)
+                    if _image_bias is not None:
+                        # Every row in this launch is visual. A complete span exceeds
+                        # the three-token history needed by the next text launch.
+                        chunk = (V41_A3_DEFAULTS.engram_pad_token_id,) * len(chunk)
                     if chunk:
                         tail = tuple(int(t) for t in reversed(chunk[-3:]))
                         state.engram_tail = (tail + state.engram_tail)[:3]
@@ -2129,6 +2147,13 @@ class A3ModelRunner:
                 for rank in peers:
                     bufs["state_block_table"][rank].copy_(state_bt)
 
+                if _image_bias is not None:
+                    for ids, start, rid in zip(hash_tokens, hash_starts, hash_requests, strict=True):
+                        self._commit_engram_history(ids, start, rid)
+                    # restore_wave header 1 means zero active lookups, including
+                    # both Engram layers. Their bias-free value projection is zero.
+                    bufs["engram_inverse"][owner:owner + self.tp_size, 0] = 1
+                    continue
                 hashes = self._hash_engram_wave(hash_tokens, hash_starts, hash_requests)
                 count = hashes.shape[1]
                 if getattr(self, "device_engram_forward", False):
@@ -2192,6 +2217,9 @@ class A3ModelRunner:
                     args = dev_args[prepared.buffer_slot]
                 else:
                     args = self._prefill_bound_args[prepared.buffer_slot]
+                if _image_bias is not None:
+                    index = self.programs["prefill"].param_names.index("correction_bias")
+                    args = (*args[:index], _image_bias, *args[index + 1:])
                 try:
                     handle = self.worker.submit(self.programs["prefill"].compiled, *args, config=self.run_config)
                 except BaseException:
@@ -2293,6 +2321,12 @@ class A3ModelRunner:
                     reclaim_done_ts_ms=round(timing.now_ms(), 3),
                 )
             return PrefillResult(last_hidden=None, logits=logits, sampled_token_ids=sampled_ids)
+
+    def visual_prefill_session(self, source, bias_mode="vl", text_segment_tokens=None):
+        """Create a dedicated synchronous validation session, never an HTTP capability."""
+        from .visual_prefill import A3VisualPrefill
+
+        return A3VisualPrefill(self, source, bias_mode=bias_mode, text_segment_tokens=text_segment_tokens)
 
     def run_prefill_in_slot(
         self, batch: PrefillBatch, *, buffer_slot: int = 0, prepared: PreparedPrefillSlot | None = None

@@ -456,8 +456,10 @@ class ServingServer:
         generate_config: GenerateConfig,
         *,
         chat_default_max_new_tokens: int | None = None,
+        visual_processor=None,
     ) -> None:
         self.engine = async_engine
+        self.visual_processor = visual_processor
         self.model_id = model_id
         # Server-wide generate defaults. Fields the HTTP request omits fall
         # back to this config; explicit per-request fields still win.
@@ -764,7 +766,23 @@ class ServingServer:
         constraint_spec = self._constraint_spec(request, output_parser_spec)
         if constraint_spec is not None:
             await self._preflight_constraint(constraint_spec)
-        if self._estimate_chat_template_chars(request, limit=4096) >= 4096:
+        has_images = any(
+            isinstance(message.content, list)
+            and any(block.get("type") == "image_url" for block in message.content)
+            for message in request.messages
+        )
+        if has_images:
+            from pypto_serving.serving.utils.visual_wire import PreparedVisualPrompt
+
+            processor = getattr(self, "visual_processor", None)
+            if processor is None:
+                raise ValueError("this model has no configured visual processor")
+            prompt = await run_in_tokenize_pool(processor, request)
+            if not isinstance(prompt, PreparedVisualPrompt):
+                raise ValueError("visual processor must return a PreparedVisualPrompt")
+            if not prompt.visual_payloads:
+                raise ValueError("visual processor must not discard image inputs")
+        elif self._estimate_chat_template_chars(request, limit=4096) >= 4096:
             prompt = await run_in_tokenize_pool(
                 self._apply_chat_template,
                 request.messages,
@@ -1179,7 +1197,7 @@ class ServingServer:
         return kwargs
 
     @staticmethod
-    def _validate_chat_request(request: ChatCompletionRequest) -> str | dict:
+    def _validate_chat_request(request: ChatCompletionRequest, *, allow_images: bool = False) -> str | dict:
         if not request.messages:
             raise ValueError("messages must not be empty")
         if "tools" in (request.chat_template_kwargs or {}):
@@ -1227,8 +1245,18 @@ class ServingServer:
             calls = message.tool_calls or ()
             if calls and message.role != "assistant":
                 raise ValueError("only assistant messages can contain tool_calls")
+            content = message.content
+            if allow_images and isinstance(content, list):
+                for block in content:
+                    if block.get("type") == "image_url":
+                        image = block.get("image_url")
+                        if message.role != "user" or not isinstance(image, dict) or not isinstance(image.get("url"), str):
+                            raise ValueError("image_url requires a user message and a string URL")
+                content = [block for block in content if block.get("type") != "image_url"]
+                if not content:
+                    content = ""
             _normalize_message_content(
-                message.content,
+                content,
                 allow_none=(message.role == "assistant" and bool(calls)),
             )
             if message.role == "tool" and not message.tool_call_id:
@@ -1246,7 +1274,7 @@ class ServingServer:
         self, request: ChatCompletionRequest, parser_spec: OutputParserSpec | None,
     ) -> ConstraintSpec | None:
         """Enable structural generation for constrained tools and response_format."""
-        choice = self._validate_chat_request(request)
+        choice = self._validate_chat_request(request, allow_images=getattr(self, "visual_processor", None) is not None)
         response_format = _validate_response_format(request.response_format)
         parser_id = parser_spec.parser_id if parser_spec is not None else None
         needs_tool_constraint = choice != "none" and (
@@ -1332,7 +1360,7 @@ class ServingServer:
         request: ChatCompletionRequest,
     ) -> OutputParserSpec | None:
         """Freeze model-output semantics before generation starts."""
-        tool_choice = self._validate_chat_request(request)
+        tool_choice = self._validate_chat_request(request, allow_images=getattr(self, "visual_processor", None) is not None)
         parser_id = getattr(self.engine.tokenizer, "output_parser_id", None)
         has_tool_history = any(m.tool_calls or m.role == "tool" for m in request.messages)
         if (request.tools or has_tool_history) and not supports_tool_calls(parser_id):

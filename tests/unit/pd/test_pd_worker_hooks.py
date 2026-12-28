@@ -122,7 +122,9 @@ def test_transfer_worker_reuses_backing_export_with_byte_offset():
 
 def test_worker_prefill_prefix_tokens_opt_in_and_async_prefill_loop():
     worker = object.__new__(WorkerProcess)
-    worker._req_cache = {"r1": SimpleNamespace(prompt_token_ids=[10, 20, 30, 40, 50, 60])}
+    worker._req_cache = {
+        "r1": SimpleNamespace(prompt_token_ids=[10, 20, 30, 40, 50, 60], visual_payloads=())
+    }
     pr = PrefillRequest(
         request_id="r1",
         chunk_tokens=[40, 50],

@@ -244,7 +244,11 @@ class DeepSeekV4PyptoExecutor(CorePyptoExecutor):
         compile_kernels: bool = False,
         num_speculative_tokens: int = 0,
         moe_offload_expert_slots: int = 0,
+        visual_prefill: bool = False,
     ) -> None:
+        if visual_prefill and num_speculative_tokens:
+            raise ValueError("visual prefill requires speculative decoding to be disabled")
+        self.supports_visual_prefill = visual_prefill
         if type(moe_offload_expert_slots) is not int or moe_offload_expert_slots < 0:
             raise ValueError("moe_offload_expert_slots must be a nonnegative integer")
         self._moe_offload_expert_slots = moe_offload_expert_slots

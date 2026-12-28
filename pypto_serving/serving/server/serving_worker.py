@@ -1494,7 +1494,16 @@ class WorkerProcess:
         return len(cached.prompt_token_ids)
 
     def _make_prefill_batch(self, scheduled: list[PrefillRequest], runtime_model) -> PrefillBatch:
+        from pypto_serving.serving.utils.visual_wire import decode_visual_spans
+
         device = runtime_model.runtime.device
+        visual_spans = {
+            pr.request_id: decode_visual_spans(self._req_cache[pr.request_id].visual_payloads)
+            for pr in scheduled
+            if self._req_cache[pr.request_id].visual_payloads
+        }
+        if visual_spans and not getattr(self.executor, "supports_visual_prefill", False):
+            raise ValueError("executor has not enabled aligned visual prefill")
         embedding_lookup = None
         if not self.executor.supports_device_embedding:
             embedding_lookup = lambda token_ids: self.executor.lookup_embeddings(runtime_model, token_ids)
@@ -1506,6 +1515,7 @@ class WorkerProcess:
             prefix_cache_hit_tokens=[pr.prefix_cache_hit_tokens for pr in scheduled],
             chunk_starts=[pr.num_computed_tokens for pr in scheduled],
             device=device, embedding_lookup=embedding_lookup,
+            visual_spans=visual_spans,
             block_ids=[pr.block_ids for pr in scheduled],
             block_ids_by_group=[pr.block_ids_by_group for pr in scheduled],
             read_block_ids_by_group=[pr.read_block_ids_by_group for pr in scheduled],

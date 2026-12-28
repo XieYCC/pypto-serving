@@ -126,6 +126,7 @@ class DeepSeekV41A3PyptoExecutor(ModelExecutor):
         tp_size: int = 4,
         dp_size: int = 4,
         ep_size: int = 16,
+        visual_prefill: bool = False,
     ):
         super().__init__(kv_cache_manager)
         if platform not in ("a3", "a2a3"):
@@ -140,6 +141,10 @@ class DeepSeekV41A3PyptoExecutor(ModelExecutor):
         if execution_role == "prefill" and num_speculative_tokens:
             raise ValueError("A3 Prefill role must use capture_prefill_tail=True with num_speculative_tokens=0")
         self.platform = platform
+        if visual_prefill and (num_speculative_tokens or capture_prefill_tail or prefill_prefix_cache):
+            raise ValueError("visual prefill requires speculation and prefix caching to be disabled")
+        self.supports_visual_prefill = False
+        self._external_embeddings = visual_prefill
         self.execution_role = execution_role
         self.num_speculative_tokens = num_speculative_tokens
         self.capture_prefill_tail = bool(capture_prefill_tail)
@@ -167,6 +172,7 @@ class DeepSeekV41A3PyptoExecutor(ModelExecutor):
             device_ids=self.device_ids,
             runtime=runtime,
             vocab_size=record.config.vocab_size,
+            visual_prefill=self._external_embeddings,
             execution_role=self.execution_role,
             num_speculative_tokens=self.num_speculative_tokens,
             capture_prefill_tail=self.capture_prefill_tail,
@@ -194,7 +200,10 @@ class DeepSeekV41A3PyptoExecutor(ModelExecutor):
 
     @property
     def supports_device_embedding(self) -> bool:
-        return True
+        return not self._external_embeddings
+
+    def lookup_embeddings(self, model, token_ids):
+        return self._runners[model.config.model_id].weights.lookup_rows(token_ids)
 
     @property
     def supports_device_sampling(self) -> bool:
@@ -288,6 +297,10 @@ class DeepSeekV41A3PyptoExecutor(ModelExecutor):
         runner = self._runners.get(model.config.model_id)
         if runner is not None:
             runner.finalize_prefill(request_ids, token_ids)
+
+    def visual_prefill_session(self, model, source, bias_mode="vl"):
+        """Explicit validation only. The generic visual payload lacks the required input basis."""
+        return self._runners[model.config.model_id].visual_prefill_session(source, bias_mode=bias_mode)
 
     def prepare_prefill(self, model, batch: PrefillBatch, *, buffer_slot: int):
         return self._runners[model.config.model_id].prepare_prefill(batch, buffer_slot=buffer_slot)

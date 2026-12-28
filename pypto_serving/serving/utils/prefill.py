@@ -9,11 +9,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 import torch
 
 from pypto_serving.config.types import KvAllocation, PrefillBatch
+from pypto_serving.serving.utils.visual import VisualSpan, inject_visual_embeddings
 
 
 def pack_prefill_batch(
@@ -36,6 +37,7 @@ def pack_prefill_batch(
     state_write_block_ids_by_group: Sequence[dict[str, list[int]]] = (),
     checkpoint_block_ids_by_group: Sequence[dict[str, dict[int, int]]] = (),
     cache_partitions: Sequence[int | None] = (),
+    visual_spans: Mapping[str, Sequence[VisualSpan]] | None = None,
 ) -> PrefillBatch:
     """Pack request chunks and optionally look up all host embeddings once."""
     chunk_lens = [len(chunk) for chunk in token_chunks]
@@ -53,7 +55,7 @@ def pack_prefill_batch(
     input_embeddings = (
         None if embedding_lookup is None else embedding_lookup(packed_token_ids)
     )
-    return PrefillBatch(
+    batch = PrefillBatch(
         request_ids=list(request_ids),
         token_ids=packed_token_ids,
         input_embeddings=input_embeddings,
@@ -74,3 +76,8 @@ def pack_prefill_batch(
         checkpoint_block_ids_by_group=list(checkpoint_block_ids_by_group),
         cache_partitions=list(cache_partitions),
     )
+    if visual_spans:
+        if not prompt_lens:
+            raise ValueError("visual prefill requires full prompt lengths, not chunk end positions")
+        batch.input_embeddings = inject_visual_embeddings(batch, visual_spans)
+    return batch

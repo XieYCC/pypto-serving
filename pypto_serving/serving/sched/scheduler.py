@@ -21,6 +21,7 @@ from pypto_serving.config.types import KVCacheGroupSpec
 from pypto_serving.serving.constraints import ConstraintSpec
 from pypto_serving.serving.memory.kv_cache import GroupBlockSnapshot, KVCacheCapacityError, KvCacheManager
 from pypto_serving.tools.profile import profile_span
+from pypto_serving.serving.utils.visual_wire import VisualPayload
 
 logger = logging.getLogger(__name__)
 
@@ -195,6 +196,7 @@ class Request:
     requires_initial_step: bool = False
     num_replay_tokens: int = 0
     single_prefill_prefix_retried: bool = field(default=False, init=False, repr=False, compare=False)
+    visual_payloads: tuple[VisualPayload, ...] = ()
 
     @property
     def num_prompt_tokens(self) -> int:
@@ -335,6 +337,8 @@ class Scheduler:
                 f"Request {request.request_id} min_tokens {request.min_tokens} exceeds "
                 f"available generation tokens {request.max_new_tokens}"
             )
+        if request.visual_payloads and self.config.enable_prefix_cache:
+            raise ValueError("visual requests require prefix caching to be disabled")
         if not self.config.enable_prefix_cache:
             rejection = self._single_prefill_rejection(request)
             if rejection is not None:

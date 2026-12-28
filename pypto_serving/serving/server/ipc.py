@@ -28,6 +28,7 @@ from collections.abc import Sequence
 from typing import Any, Union
 
 import msgspec
+from pypto_serving.serving.utils.visual_wire import VisualPayload
 
 # Sentinel for a decode input token the worker must resolve from its own cache.
 # Under async (pipelined) scheduling the engine builds step N+1 before step N's
@@ -71,6 +72,7 @@ class NewRequestData(msgspec.Struct):
     # prompt_token_ids can stay empty (or carry only a prefix-cache slice) so
     # registration stays O(1) over IPC when prefix tokens are not needed.
     num_prompt_tokens: int | None = None
+    visual_payloads: tuple[VisualPayload, ...] = ()
 
     @property
     def prompt_length(self) -> int:

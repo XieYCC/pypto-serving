@@ -230,7 +230,11 @@ class DeepSeekV4DSparkPyptoExecutor(CorePyptoExecutor):
         capture_prefill_tail: bool = False,
         runner_extension_factory=None,
         eplb_config: EplbConfig | None = None,
+        visual_prefill: bool = False,
     ) -> None:
+        if visual_prefill and (num_speculative_tokens or capture_prefill_tail):
+            raise ValueError("visual prefill requires speculative decoding to be disabled")
+        self.supports_visual_prefill = visual_prefill
         worker_device_ids = tuple(device_ids) if device_ids is not None else (int(device_id),)
         super().__init__(
             kv_cache_manager,

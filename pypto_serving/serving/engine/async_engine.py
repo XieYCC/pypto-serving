@@ -47,6 +47,7 @@ from pypto_serving.serving.utils.env import (
     worker_step_timeout_seconds,
 )
 from pypto_serving.serving.utils.gc_utils import freeze_gc_heap
+from pypto_serving.serving.utils.visual_wire import VisualPayload, PreparedVisualPrompt, decode_visual_spans
 from pypto_serving.serving.sched.scheduler import (
     Request,
     RequestStatus,
@@ -773,10 +774,23 @@ class ReplicaEngineCore:
         prompt_token_ids: Sequence[int] | None = None,
         output_parser_spec: OutputParserSpec | None = None,
         constraint_spec: ConstraintSpec | None = None,
+        visual_payloads: tuple[VisualPayload, ...] = (),
     ) -> AsyncGenerator[TokenOutput, None]:
         """Add a request and yield token outputs as they are generated."""
         if getattr(self, "_executor_fatal_error", None) is not None:
             raise RuntimeError(self._executor_fatal_error)
+        if visual_payloads:
+            if self.config.enable_prefix_cache:
+                raise ValueError("visual requests require prefix caching to be disabled")
+            if not self.config.executor_kwargs.get("visual_prefill", False):
+                raise ValueError("visual requests require an explicitly enabled visual executor")
+            previous_end = 0
+            for span in decode_visual_spans(visual_payloads):
+                if prompt_token_ids is None or span.start < previous_end or span.end > len(prompt_token_ids):
+                    raise ValueError("visual spans must be ordered and inside the expanded prompt")
+                if any(token != span.token_id for token in prompt_token_ids[span.start:span.end]):
+                    raise ValueError("visual placeholders do not match expanded prompt tokens")
+                previous_end = span.end
         caps_fn = getattr(self.config, "sampling_capabilities", None)
         if callable(caps_fn):
             caps_fn().validate(config)
@@ -788,6 +802,7 @@ class ReplicaEngineCore:
             request = Request(
                 request_id=request_id,
                 prompt_token_ids=prompt_token_ids,
+                visual_payloads=visual_payloads,
                 max_new_tokens=config.max_new_tokens,
                 min_tokens=self.config.resolve_min_tokens(getattr(config, "min_tokens", 0)),
                 arrival_time=time.time(),
@@ -1358,6 +1373,7 @@ class ReplicaEngineCore:
                         (int(req.output_token_ids[0]),) if req.requires_initial_step else ()
                     ),
                     num_prompt_tokens=req.num_prefill_tokens,
+                    visual_payloads=req.visual_payloads,
                 ))
                 self._worker_known_req_ids.add(req_id)
                 if sent_pages is not None:
@@ -2321,9 +2337,23 @@ class AsyncLLMEngine:
         *,
         output_parser_spec: OutputParserSpec | None = None,
         constraint_spec: ConstraintSpec | None = None,
+        prepared_token_ids: Sequence[int] | None = None,
+        visual_payloads: tuple[VisualPayload, ...] = (),
     ) -> AsyncGenerator[TokenOutput, None]:
         arrival_monotonic = time.monotonic()
-        if len(prompt) >= 4096:
+        if isinstance(prompt, PreparedVisualPrompt):
+            if prepared_token_ids is not None or visual_payloads:
+                raise ValueError("prepared visual prompt cannot be combined with separate prepared inputs")
+            prepared_token_ids = prompt.token_ids
+            visual_payloads = prompt.visual_payloads
+            prompt = prompt.text
+        if visual_payloads and prepared_token_ids is None:
+            raise ValueError("visual requests require expanded token IDs from a model processor")
+        if prepared_token_ids is not None:
+            prompt_token_ids = list(prepared_token_ids)
+            if not prompt_token_ids or any(type(token) is not int or token < 0 for token in prompt_token_ids):
+                raise ValueError("prepared token IDs must be nonempty nonnegative integers")
+        elif len(prompt) >= 4096:
             pending = getattr(self, "_pending_tokenization", None)
             aborted_set = getattr(self, "_aborted_during_tokenization", None)
             if pending is not None:
@@ -2372,6 +2402,8 @@ class AsyncLLMEngine:
                 request_options["output_parser_spec"] = output_parser_spec
             if constraint_spec is not None:
                 request_options["constraint_spec"] = constraint_spec
+            if visual_payloads:
+                request_options["visual_payloads"] = visual_payloads
             outputs = core.add_request(
                 request_id,
                 prompt,
