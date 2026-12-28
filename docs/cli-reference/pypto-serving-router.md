@@ -6,6 +6,8 @@ It requires no NPU, no model directory, and no tokenizer. Ordinary replica reque
 
 For the deployment walkthrough, see [Multi-Node Routing](../user-guide/multi-node-routing.md).
 
+Add `--servingbench-trace N` for [offline ServingBench snapshots](../user-guide/servingbench-trace.md). The default is zero.
+
 ## Usage
 
 ```bash

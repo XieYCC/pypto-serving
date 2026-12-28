@@ -2,6 +2,8 @@
 
 `pypto-serving` is the main command for offline generation and HTTP serving. It starts the OpenAI-compatible server by default. Passing one or more `--prompt` arguments switches to offline generate mode and exits after the scheduled requests finish.
 
+Add `--servingbench-trace N` for [offline ServingBench snapshots](../user-guide/servingbench-trace.md). The default is zero.
+
 ## Offline Generate Mode
 
 ```bash
