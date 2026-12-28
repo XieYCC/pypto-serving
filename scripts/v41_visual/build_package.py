@@ -8,9 +8,11 @@
 # -----------------------------------------------------------------------------------------------------------
 """Build the self-contained 8-card intranet validation package under outputs/v41-visual-8card (no commits).
 
-Contents: a patch of the tracked changes, a tarball of the untracked files, the validation scripts,
+Contents: a patch of the tracked changes, a tarball of the files new on the branch, the validation scripts,
 the generated synthetic images, the golden references, the runbooks, the stack pin list and a SHA-256
-manifest. ``outputs/`` is ignored by git, so the package never becomes part of the repository.
+manifest. Both the patch and the tarball are relative to the branch base commit, so the package is the
+fallback for machines that cannot fetch the branch from the owner's fork. ``outputs/`` is ignored by git,
+so the package never becomes part of the repository.
 """
 
 from __future__ import annotations
@@ -28,9 +30,14 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _common import now_iso  # noqa: E402
 
+BASE_COMMIT = "6d2e45adffcdbab61e98aa13a6c3540df56c2e50"
+
 PINS = """V4.1 A3 visual validation: stack pin list
-=========================================
-serving branch        XieYCC/dsv4-a3-multimodal (base commit 6d2e45adffcdbab61e98aa13a6c3540df56c2e50)
+========================================
+serving fork           https://github.com/XieYCC/pypto-serving.git
+serving branch         XieYCC/dsv4-a3-multimodal (base commit 6d2e45adffcdbab61e98aa13a6c3540df56c2e50)
+                       code commit af6bcb3c52def488281ed3cf3eae7dae3595aed4, followed by the docs alignment commit
+                       fetch the branch from the fork first; the patch and tarball here are the fallback
 pypto-lib submodule   8a0d53c1b8850c899398463b9a9ce270cd278b7f
 pypto (compiler)      315c7572a629f06c0c80b16e05ecb0d4c8689f28   (serving CI pin for the a2a3 job)
 simpler (runtime)     dc6cb311634f473dba18876740da1187ebe5f7c3   (pypto 315c7572 runtime submodule)
@@ -88,16 +95,24 @@ def main():
         stack_sums.append(f"{sha256(path)}  {path.relative_to(stack).as_posix()}")
     (stack / "SHA256SUMS").write_text("\n".join(stack_sums) + "\n", encoding="utf-8")
 
-    rc, patch = git("diff", "--binary", "HEAD")
+    # Modified files only: added files travel in the tarball, so the patch never overlaps it.
+    rc, patch = git("diff", "--binary", "--diff-filter=M", BASE_COMMIT)
     if rc != 0 or not patch.strip():
-        raise SystemExit("git diff failed or produced no tracked changes")
+        raise SystemExit(f"git diff failed or produced no tracked changes against {BASE_COMMIT}")
     (out / "patch" / "0001-tracked-changes.patch").write_bytes(patch.encode("utf-8"))
     rc, status = git("status", "--porcelain", "--untracked-files=all")
     untracked = [line[3:].strip().strip('"') for line in status.splitlines() if line.startswith("??")]
+    rc, added = git("diff", "--name-only", "--diff-filter=A", BASE_COMMIT, "HEAD")
+    if rc != 0:
+        raise SystemExit("git diff --name-only failed")
     skip = ("__pycache__/", ".omo/", "outputs/", ".pytest_cache/", ".venv/")
-    untracked = [u for u in untracked if not any(s in u.replace("\\", "/") for s in skip) and not u.endswith(".pyc")]
+    new_files = [
+        name for name in dict.fromkeys(added.splitlines() + untracked)
+        if name and not any(s in name.replace("\\", "/") for s in skip) and not name.endswith(".pyc")
+        and (REPO / name).is_file()
+    ]
     with tarfile.open(out / "tarball" / "untracked-files.tar.gz", "w:gz") as tar:
-        for name in untracked:
+        for name in new_files:
             tar.add(REPO / name, arcname=name)
 
     shutil.copytree(REPO / "scripts" / "v41_visual", out / "scripts" / "v41_visual",
@@ -110,10 +125,10 @@ def main():
     (out / "stack-pins.txt").write_text(PINS, encoding="utf-8")
     rc, head = git("rev-parse", "HEAD")
     rc, branch = git("rev-parse", "--abbrev-ref", "HEAD")
-    info = {"built_at": now_iso(), "branch": branch.strip(), "head": head.strip(),
+    info = {"built_at": now_iso(), "branch": branch.strip(), "head": head.strip(), "base": BASE_COMMIT,
             "tracked_patch_files": [l for l in subprocess.run(
-                ["git", "diff", "--name-only", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.split()],
-            "untracked_files": untracked, "untracked_count": len(untracked)}
+                ["git", "diff", "--name-only", "--diff-filter=M", BASE_COMMIT], cwd=REPO, capture_output=True, text=True).stdout.split()],
+            "new_files": new_files, "new_count": len(new_files)}
     (out / "package_info.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
     shutil.copy2(REPO / "scripts" / "v41_visual" / "package_README.md", out / "README.md")
 
@@ -121,7 +136,7 @@ def main():
     for path in sorted(p for p in out.rglob("*") if p.is_file() and p.name != "MANIFEST.sha256"):
         manifest.append(f"{sha256(path)}  {path.relative_to(out).as_posix()}")
     (out / "MANIFEST.sha256").write_text("\n".join(manifest) + "\n", encoding="utf-8")
-    print(json.dumps({"out_dir": str(out), "files": len(manifest), "untracked": len(untracked),
+    print(json.dumps({"out_dir": str(out), "files": len(manifest), "new_files": len(new_files),
                       "tracked_patch_files": len(info["tracked_patch_files"])}))
     return 0
 

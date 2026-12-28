@@ -5,6 +5,8 @@
 全程只使用三种标签：**verified**（有证据）/ **not verified**（未验证）/ **blocked**（无法执行，附原因）。
 
 > 适用于分支 `XieYCC/dsv4-a3-multimodal`（基线 `6d2e45ad`，pypto-lib 子模块 `8a0d53c1`）。
+> 该分支已于 2026-12-29 推送到所有者 fork `https://github.com/XieYCC/pypto-serving.git`，
+> 代码提交为 `af6bcb3c52def488281ed3cf3eae7dae3595aed4`；取回命令以 `GIT_PINS.md` (a) 节为准，首选直接从 fork 取回分支。
 > 本手册中的设备步骤尚未在 16 卡机器上执行过（编写环境只有 2 个逻辑 NPU 的 cannlab）；
 > 已在 cannlab 上 verified 的只有单 die 的算子级检查（见 `v41-visual-prevalidation.md`）。
 
@@ -18,8 +20,8 @@
 | 文件 | 作用 |
 | --- | --- |
 | `GIT_PINS.md` | 仓库与版本固定清单（每个仓库的 URL、完整提交 SHA、用途、确切的获取命令），与 `docs/developer-guide/v41-visual-git-pins.md` 相同 |
-| `patch/0001-tracked-changes.patch` | 已跟踪文件的改动（基线 `6d2e45ad` 之上，不含提交） |
-| `tarball/untracked-files.tar.gz` | 未跟踪的新文件（模块、示例、测试、文档、脚本），精确清单见 `package_info.json` |
+| `patch/0001-tracked-changes.patch` | **回退用**：已跟踪文件相对基线 `6d2e45ad` 的改动（由 `git diff 6d2e45ad` 生成，不含提交） |
+| `tarball/untracked-files.tar.gz` | **回退用**：基线之上新增的文件（模块、示例、测试、文档、脚本），精确清单见 `package_info.json` |
 | `stack/` | 离线栈包：`src/pypto-315c7572-src.tar.gz`（pypto 及其三个子模块）、`src/pto-isa-0beeffdd-src.tar.gz`、`wheels/`（Linux aarch64 / CPython 3.12：PTOAS 0.80 cp312 轮子与构建依赖，各带 SHA256）、`build_offline.sh`、`SHA256SUMS` |
 | `scripts/v41_visual/` | 全部验证脚本（含 `golden/` 基准文件、`cannlab/` Pod 侧脚本） |
 | `images/` | 合成图像集、`expected_answers.json`、`manifest.json`（可用脚本重新生成） |
@@ -28,10 +30,26 @@
 
 仓库地址、提交 SHA 与获取命令以 `GIT_PINS.md` 为准；未打包的项（torch/torch_npu、官方模型分片、W8A8 检查点）也列在那里。
 
-在内网机器上应用（**不做任何 git 提交**）：
+### 取得代码：首选从 fork 取回分支
+
+分支已推送到所有者 fork，内网机器能访问该地址时直接取回，不需要应用补丁（**不做任何 git 提交**）：
 
 ```bash
-# 前提：pypto-serving 仓库已检出 6d2e45ad，并执行过 git submodule update --init --recursive
+git clone https://github.com/XieYCC/pypto-serving.git /path/to/pypto-serving
+cd /path/to/pypto-serving
+git checkout XieYCC/dsv4-a3-multimodal
+git submodule update --init --recursive
+git log --oneline -3      # 期望依次为：文档对齐提交、af6bcb3c（代码提交）、6d2e45ad（基线）
+```
+
+预期：`git -C pypto-lib rev-parse HEAD` 为 `8a0d53c1b8850c899398463b9a9ce270cd278b7f`；`git status --short` 为空。
+之后把验证包里的 `images/` 拷到 `outputs/v41-visual-images`（下面的回退步骤中有这一条），再按第 1 节继续。
+
+### 回退：应用补丁与文件包（仅在 fork 不可达时）
+
+前提：pypto-serving 仓库已检出 `6d2e45ad`，并执行过 `git submodule update --init --recursive`（**不做任何 git 提交**）：
+
+```bash
 cd /path/to/pypto-serving
 git apply --check /path/to/v41-visual-8card/patch/0001-tracked-changes.patch && \
 git apply /path/to/v41-visual-8card/patch/0001-tracked-changes.patch
