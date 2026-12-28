@@ -19,6 +19,8 @@ import threading
 import time
 import uuid
 
+from . import servingbench_trace
+
 MAX_RECORD_BYTES = 64 * 1024
 MAX_READ_BYTES = 4 * 1024 * 1024
 _RING_BYTES = 24 * 1024 * 1024
@@ -42,6 +44,9 @@ class DiagnosticRing:
                 _, old = self.records.popleft()
                 self.size -= len(old)
                 self.overwritten += 1
+        recorder = servingbench_trace.active
+        if recorder is not None and self is _ring:
+            recorder.offer(payload)
 
     def read(self, run, after, limit):
         if run != self.run:
@@ -76,6 +81,9 @@ _worker_queue = None
 def set_worker_queue(queue):
     global _worker_queue
     _worker_queue = queue
+    if queue is not None and os.environ.get("PYPTO_SERVING_PD_DIAG") != "1":
+        from . import pd_diag
+        pd_diag.TRACE_ENABLED = True
 
 
 def emit(row):
@@ -114,6 +122,8 @@ def receive_worker_records(queue, process):
 
 
 def install_routes(app):
+    if servingbench_trace.active is not None:
+        app.add_middleware(servingbench_trace.RequestMiddleware)
     if os.environ.get("PYPTO_SERVING_PD_DIAG") != "1":
         return
     from fastapi import Query

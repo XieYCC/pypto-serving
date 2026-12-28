@@ -20,7 +20,7 @@ import msgspec
 from pydantic import TypeAdapter
 from starlette.requests import ClientDisconnect
 
-from pypto_serving.observability import pd_diag
+from pypto_serving.observability import pd_diag, servingbench_trace
 from pypto_serving.tools.observe import record
 from .protocol import (CLOSING_HEADER, DECODE_RESERVATION, PREFILL_REPLAY, PREFILL_REPLAY_UNCERTAIN,
                        Binding, MAX_FRAME, Node, VERSION, decode)
@@ -481,6 +481,7 @@ class PDCoordinator:
             admission = await self._wait_for_admission(
                 request, payload, expires=admission_deadline, replay=replay)
         p, d, binding, endpoints, release = admission
+        servingbench_trace.bind(binding.request)
         p_task = d_task = response = watch = None
         finished = False
         retired = False
@@ -725,6 +726,7 @@ class PDCoordinator:
                                         finish_seen = reason
                             if value and value.get("error") is not None:
                                 upstream_failed = True
+                                servingbench_trace.fail()
                             if terminal:
                                 finished = not upstream_failed
                             if first_output_pending and not upstream_failed and value and (
@@ -745,6 +747,7 @@ class PDCoordinator:
                     if not finished:
                         raise RuntimeError("Decode stream ended without terminal event")
                 except Exception as exc:
+                    servingbench_trace.fail()
                     error = (RouterError(503, "pd_protocol_error", str(exc))
                              if isinstance(exc, ValueError) else failure(exc,
                                  timeout_code="pd_operation_timeout", protocol_code="pd_protocol_error"))

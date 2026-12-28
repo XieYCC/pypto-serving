@@ -23,7 +23,7 @@ import msgspec
 
 from pypto_serving.config.parallel import ParallelConfig
 from pypto_serving.config.types import GenerateConfig, GenerateResult, RuntimeConfig
-from pypto_serving.observability import InMemoryStatLogger, IterationStats, SchedulerStats, pd_diag
+from pypto_serving.observability import InMemoryStatLogger, IterationStats, SchedulerStats, pd_diag, servingbench_trace
 from pypto_serving.serving.constraints import ConstraintSpec
 from pypto_serving.serving.cpu_binding import CpuBinding, plan_bindings
 from pypto_serving.serving.memory.kv_cache import KvCacheManager
@@ -944,12 +944,16 @@ class ReplicaEngineCore:
             return False
         config = getattr(self.scheduler, "config", None)
         schedule_start = pd_diag.now_ns() if getattr(config, "stop_after_prefill", False) else None
+        trace = servingbench_trace.active
+        local_start = time.perf_counter_ns() if trace is not None and trace.role == "single" else None
         with pd_diag.schedule_parts(schedule_start is not None) as parts:
             with profile_span("scheduler.schedule", cat="scheduler"):
                 scheduler_output = self.scheduler.schedule(
                     allow_reject_stalled=not self._batch_queue
                 )
         schedule_end = pd_diag.now_ns() if schedule_start is not None else None
+        if local_start is not None and scheduler_output.scheduled_requests:
+            trace.schedule(local_start, scheduler_output, self._step_counter + 1)
         for request_id, reason in scheduler_output.rejected_requests.items():
             logger.warning("request %s rejected during scheduling: %s", request_id, reason)
             ctx = self._request_contexts.get(request_id)
@@ -1984,6 +1988,7 @@ class AsyncLLMEngine:
     def pending_token_load(self) -> int:
         return sum(core.pending_token_load() for core in self._cores)
 
+    @servingbench_trace.offline
     async def generate_result(
         self,
         prompt: str,
@@ -2056,6 +2061,7 @@ class AsyncLLMEngine:
         output_parser_spec: OutputParserSpec | None = None,
         constraint_spec: ConstraintSpec | None = None,
     ) -> AsyncGenerator[TokenOutput, None]:
+        servingbench_trace.bind(request_id)
         arrival_monotonic = time.monotonic()
         replica_idx = self._select_replica()
         prompt_token_ids = self._tokenize_prompt(prompt)
@@ -2103,6 +2109,8 @@ class AsyncLLMEngine:
                         self.metrics.record_output(
                             replica_idx, request_id, completion_tokens=output.completion_tokens,
                         )
+                    if servingbench_trace.active is not None:
+                        servingbench_trace.output(output)
                     if output.finished:
                         terminal_output_seen = True
                         if not self._core_records_metrics[replica_idx]:

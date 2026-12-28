@@ -40,7 +40,7 @@ from .scheduler import PrefillScheduler
 from .service import ExecutionError, NodeUnavailable, PrefillReplay, Service
 from .transfer import TransferError
 from .worker import Progress, Services, WorkerSettings
-from pypto_serving.observability import pd_diag
+from pypto_serving.observability import pd_diag, servingbench_trace
 
 logger = logging.getLogger(__name__)
 
@@ -217,6 +217,7 @@ class Server(ServingServer):
             raise ValueError("HTTP peer differs from route binding")
         public = (CompletionRequest if kind == "completion" else ChatCompletionRequest).model_validate(raw)
         entry = self.service.register_http(binding, raw)
+        servingbench_trace.bind(binding.request)
         pd_diag.record_router_duration(request.headers, binding.request, self.service.role)
         if self.service.role == "decode":
             entry.diag_request_start_ns = resolve_started
@@ -328,6 +329,7 @@ class Server(ServingServer):
             if metrics is not None and output_count:
                 metrics.finish_request(0, request_id, "stop")
         except Exception as exc:
+            servingbench_trace.fail()
             yield "data: " + json.dumps({"error": {"message": str(exc), "type": "pd_execution_error"}}) + "\n\n"
             yield "data: [DONE]\n\n"
 

@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 from pypto_serving.cli.engine_config import build_serving_engine_config
 from pypto_serving.config.types import GenerateConfig, RuntimeConfig
+from pypto_serving.observability import servingbench_trace
 from pypto_serving.observability.access_log import create_uvicorn_log_config
 from pypto_serving.serving.utils.env import (
     configure_runtime_logging,
@@ -294,6 +295,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Show model loading and kernel compilation logs. Startup logs are suppressed by default.",
     )
+    servingbench_trace.add_argument(parser)
     return parser
 
 
@@ -611,6 +613,7 @@ async def _generate_prompts(
     return sum(len(result.token_ids) for result in results)
 
 
+@servingbench_trace.offline
 async def _generate_stream(
     engine: AsyncLLMEngine,
     prompt: str,
@@ -659,6 +662,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         config = build_serving_engine_config(args)
         generate_config = _build_generate_config(args.generate_config)
 
+    with servingbench_trace.session(args.servingbench_trace, args.pd_role or "single"):
+        return _run(args, config, generate_config)
+
+
+def _run(args, config, generate_config):
     if args.pd_role:
         from pypto_serving.pd.integration import run
 

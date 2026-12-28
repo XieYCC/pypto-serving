@@ -25,6 +25,7 @@ site/
 build_output/
 outputs/
 profile_out/
+servingbench-traces/
 artifacts/
 *.log
 

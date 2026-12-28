@@ -1,11 +1,12 @@
 # Copyright (c) PyPTO Contributors.
-# This program is free software, you can redistribute it and/or modify it under
-# the terms and conditions of CANN Open Software License Agreement Version 2.0 (the "License").
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
 # THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
+
 """Process-level teardown for an operator-stopped PD model node."""
 
 import asyncio
@@ -94,9 +95,15 @@ def _exit_node(application):
         logger.info("PD signal stop complete with local workers and DDR backing retired")
     except Exception:
         logger.exception("PD signal stop incomplete")
-        os._exit(1)
+        code = 1
+    else:
+        code = 0
     # Request tasks and blocked executor threads belong to this exiting node.
-    os._exit(0)
+    from pypto_serving.observability import servingbench_trace
+    try:
+        servingbench_trace.flush()
+    finally:
+        os._exit(code)
 
 
 def serve(application, host, port):

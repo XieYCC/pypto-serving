@@ -511,6 +511,8 @@ def build_parser() -> argparse.ArgumentParser:
                              f"is not bounded by this (default: {DEFAULT_REQUEST_TIMEOUT_SECONDS:g}s).")
     parser.add_argument("--connect-timeout", type=float, default=DEFAULT_CONNECT_TIMEOUT_SECONDS,
                         help=f"Connect timeout per replica (default: {DEFAULT_CONNECT_TIMEOUT_SECONDS:g}s).")
+    from pypto_serving.observability import servingbench_trace
+    servingbench_trace.add_argument(parser)
     return parser
 
 
@@ -579,16 +581,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.admin_token is not None and not os.environ.get(ADMIN_TOKEN_ENV):
         print(f"  NOTE: --admin-token is visible in ps; prefer {ADMIN_TOKEN_ENV}")
 
-    try:
-        app = create_router_app(
-            config,
-            state_path=Path(args.state_file) if args.state_file else None,
-            admin_token=admin_token,
-        )
-    except ValueError as exc:
-        print(f"error: {exc}")
-        return 1
-    uvicorn.run(app, host=args.host, port=args.port, log_level="info")
+    from pypto_serving.observability import servingbench_trace
+    peers = config.replicas if config.is_pd else ()
+    with servingbench_trace.session(args.servingbench_trace, "router", peers):
+        try:
+            app = create_router_app(
+                config,
+                state_path=Path(args.state_file) if args.state_file else None,
+                admin_token=admin_token,
+            )
+        except ValueError as exc:
+            print(f"error: {exc}")
+            return 1
+        uvicorn.run(app, host=args.host, port=args.port, log_level="info")
     return 0
 
 

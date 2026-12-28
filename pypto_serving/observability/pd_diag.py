@@ -33,8 +33,11 @@ ROUTER_HEADERS = (ROUTER_DURATION_HEADER, ROUTER_ENTRY_MONO_HEADER, ROUTER_ENTRY
                   ROUTER_ENTRY_HOST_HEADER)
 
 
+TRACE_ENABLED = False
+
+
 def enabled():
-    return os.environ.get("PYPTO_SERVING_PD_DIAG") == "1"
+    return TRACE_ENABLED or os.environ.get("PYPTO_SERVING_PD_DIAG") == "1"
 
 
 def now_ns():
