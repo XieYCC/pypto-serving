@@ -2,27 +2,36 @@
 
 > Labels used everywhere in this document: **verified** (observed directly this round, with the
 > command or file that shows it), **not verified** (nothing observed either way), **blocked**
-> (cannot be done on this machine, with the reason). No statement here claims device validation of the
+> (cannot be done on this machine, with the reason). The cannlab results alone do not establish device validation of the
 > V4.1 language model: the A3 W8A8 graph needs 16 logical devices and cannlab has 2.
 
-## 结论摘要（中文）
+## 内网完整模型验证更新
+
+**内网 16 卡实测反馈**：pypto `315c7572` 配 pypto-lib `8a0d53c1` 时完整模型运行失败，具体报错未记录。
+此前 cannlab 的 `gate.py` 和 `engram.py` 只验证了单算子，不能据此判断完整模型兼容性。
+内网换用 pypto-lib `644cba13` 后遇到 `engram_lookup` 需要有序 Simpler 张量列表或元组的错误，
+接入 `_bind_phase_args` 后完整模型运行成功。步骤 1 的 `env_check.py` 和 `weight_coverage.py` 均返回 0，无 missing。
+内网补丁无法取回，分支上的绑定逻辑是独立实现，需拉取最新提交、同步子模块后在内网重跑确认。
+
+## cannlab 单算子结论摘要（中文）
 
 - cannlab Pod 为单卡双 die（1 张 `Ascend910`，2 个逻辑设备，每 die 约 61 GB HBM、20 个 AICore），
   CANN 9.2.0，驱动 25.5.5，容器内存上限约 70 GB。**V4.1 语言模型无法在该环境运行**（图固定要求
   TP4/DP4/EP16 共 16 个逻辑设备）。
 - 已验证（verified）：按 CI 固定版本（pypto `315c7572`、simpler `dc6cb311`、PTOAS 0.80）构建的隔离栈可以
-  导入；固定版本 pypto-lib `8a0d53c1` 的 `gate.py` 设备校验 7/7 用例 PASS、`engram.py` 校验全部 PASS；
+  导入；当时使用的 pypto-lib 的 `gate.py` 设备校验 7/7 用例 PASS、`engram.py` 校验全部 PASS；
   偏置探针证明 `bias` 与 `bias_vl` 的按次绑定真正到达设备，且设备输出与 CPU 参考一致；`hello_world`
   冒烟 PASS，`ASCEND_PROCESS_LOG_PATH` 收到日志文件。
 - 关键发现（stack skew，已解决）：Pod 原有的 pypto/simpler 运行时由 pypto `9e28e61b` 构建，固定版本的
-  `gate.py` 在其上于 JIT 特化阶段报错；换成固定版本栈后同一文件通过。内网机器必须提供同一固定版本栈。
+  `gate.py` 在其上于 JIT 特化阶段报错；换成固定版本栈后同一文件通过。内网完整模型版本见上文。
 - 阻塞（blocked）：Pod 全部挂载点上只有 Qwen3-14B 权重，没有 DeepSeek V4/V4.1 权重、视觉塔或官方
   `inference/` 源码，权重预演只能在 16 卡内网机器上完成。
 
 ## 1. Scope
 
 Workspace `dsv4-a3-multimodal`, branch `XieYCC/dsv4-a3-multimodal`, base commit `6d2e45ad`, pypto-lib
-submodule `8a0d53c1`. All changes are uncommitted. Only `pypto-serving` was modified; `pypto-lib` and
+submodule `644cba13` for current validation. The following historical results refer to the earlier
+cannlab checkout. Only `pypto-serving` was modified; `pypto-lib` and
 `simpler` were only read and executed, never edited.
 
 Access route: dev env jump host over SSH, then `remote_tool.sh exec --no-sync --command ...` with

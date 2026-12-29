@@ -5,7 +5,8 @@
 其中也列出未打包的项（torch / torch_npu、官方模型分片、W8A8 检查点）及其下载命令。
 
 分支 `XieYCC/dsv4-a3-multimodal` 已推送到所有者 fork `https://github.com/XieYCC/pypto-serving.git`
-（代码提交 `af6bcb3c52def488281ed3cf3eae7dae3595aed4`）。能访问该地址的机器直接取回分支即可，
+（包含 A3 参数绑定修复 `42b82597`）。取回分支后同步子模块，确认 pypto-lib 为 `644cba13`。
+回退安装也需单独检出该子模块版本，
 本包中的补丁与文件包只作回退。
 
 | 目录 | 内容 |

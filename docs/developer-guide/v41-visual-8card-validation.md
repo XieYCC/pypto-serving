@@ -4,11 +4,15 @@
 每一步都给出**确切命令、预期输出、通过判据、失败处理**，按成本从低到高排序；每步结束立即把结果目录拷出机器。
 全程只使用三种标签：**verified**（有证据）/ **not verified**（未验证）/ **blocked**（无法执行，附原因）。
 
-> 适用于分支 `XieYCC/dsv4-a3-multimodal`（基线 `6d2e45ad`，pypto-lib 子模块 `8a0d53c1`）。
+> 适用于分支 `XieYCC/dsv4-a3-multimodal`（基线 `6d2e45ad`，pypto-lib 子模块 `644cba13`）。
 > 该分支已于 2026-12-29 推送到所有者 fork `https://github.com/XieYCC/pypto-serving.git`，
-> 代码提交为 `af6bcb3c52def488281ed3cf3eae7dae3595aed4`；取回命令以 `GIT_PINS.md` (a) 节为准，首选直接从 fork 取回分支。
-> 本手册中的设备步骤尚未在 16 卡机器上执行过（编写环境只有 2 个逻辑 NPU 的 cannlab）；
-> 已在 cannlab 上 verified 的只有单 die 的算子级检查（见 `v41-visual-prevalidation.md`）。
+> 取回命令见 `GIT_PINS.md` (a) 节，需包含绑定修复 `42b82597`。
+
+**内网 16 卡实测反馈**：pypto `315c7572` 配 pypto-lib `8a0d53c1` 时完整模型运行失败，具体报错未记录。
+此前 cannlab 的 `gate.py` 和 `engram.py` 只验证了单算子，不能据此判断完整模型兼容性。
+内网换用 pypto-lib `644cba13` 后遇到 `engram_lookup` 需要有序 Simpler 张量列表或元组的错误，
+接入 `_bind_phase_args` 后完整模型运行成功。步骤 1 的 `env_check.py` 和 `weight_coverage.py` 均返回 0，无 missing。
+内网补丁无法取回，分支上的绑定逻辑是独立实现，需拉取最新提交、同步子模块后在内网重跑确认。
 
 ## 0. 开始之前
 
@@ -39,10 +43,10 @@ git clone https://github.com/XieYCC/pypto-serving.git /path/to/pypto-serving
 cd /path/to/pypto-serving
 git checkout XieYCC/dsv4-a3-multimodal
 git submodule update --init --recursive
-git log --oneline -3      # 期望依次为：文档对齐提交、af6bcb3c（代码提交）、6d2e45ad（基线）
+git merge-base --is-ancestor 42b82597 HEAD
 ```
 
-预期：`git -C pypto-lib rev-parse HEAD` 为 `8a0d53c1b8850c899398463b9a9ce270cd278b7f`；`git status --short` 为空。
+预期：`git -C pypto-lib rev-parse HEAD` 为 `644cba1381b8b1d4c93ac3eda77d18403d2c9728`；`git status --short` 为空。
 之后把验证包里的 `images/` 拷到 `outputs/v41-visual-images`（下面的回退步骤中有这一条），再按第 1 节继续。
 
 ### 回退：应用补丁与文件包（仅在 fork 不可达时）
@@ -53,6 +57,8 @@ git log --oneline -3      # 期望依次为：文档对齐提交、af6bcb3c（�
 cd /path/to/pypto-serving
 git apply --check /path/to/v41-visual-8card/patch/0001-tracked-changes.patch && \
 git apply /path/to/v41-visual-8card/patch/0001-tracked-changes.patch
+# git apply 不会更新子模块工作树。离线时需预先导入该提交。
+git -C pypto-lib checkout --detach 644cba1381b8b1d4c93ac3eda77d18403d2c9728
 tar xzf /path/to/v41-visual-8card/tarball/untracked-files.tar.gz -C .
 cp -r /path/to/v41-visual-8card/scripts/v41_visual ./scripts/
 cp -r /path/to/v41-visual-8card/images ./outputs/v41-visual-images
@@ -71,9 +77,9 @@ V4.1 A3 W8A8 图固定要求 **16 个逻辑 NPU**：`tp ∈ {1,2,4}`、`ep = 16`
 
 ### 0.3 软件栈：必须与 pypto-lib 固定版本匹配（预检重点）
 
-**cannlab 上已确认的教训（stack skew）**：pypto-lib `8a0d53c1` 需要 CI 固定版本
+**内网完整模型配套**：pypto-lib `644cba13` 搭配 CI 固定版本
 **pypto `315c7572a629f06c0c80b16e05ecb0d4c8689f28`**（其 `runtime` 子模块即 **simpler `dc6cb311634f473dba18876740da1187ebe5f7c3`**，
-并要求 **PTOAS v0.80**）。用旧版 pypto 运行时（`9e28e61b`，PTOAS 0.72）编译固定的 `gate.py` 会在 JIT
+并要求 **PTOAS v0.80**）。此前 cannlab 单算子测试用旧版 pypto 运行时（`9e28e61b`，PTOAS 0.72）编译当时的 `gate.py` 会在 JIT
 特化阶段直接失败：
 
 ```

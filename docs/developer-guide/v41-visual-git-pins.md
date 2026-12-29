@@ -16,8 +16,7 @@ Hugging Face 与 GitHub 的版本号通过各自 API 读取。命令一律为英
 | 基线提交 | `6d2e45adffcdbab61e98aa13a6c3540df56c2e50`（"Merge pull request #523 from high-cloud/fix/v41"，2026-12-26 10:32:20 +0800，包含于 `origin/main`） |
 | 工作分支 | `XieYCC/dsv4-a3-multimodal`，**已推送**到所有者 fork（2026-12-29，普通推送，无 force） |
 | 代码提交 | `af6bcb3c52def488281ed3cf3eae7dae3595aed4`（"feat(v41): add experimental visual prefill for V4.1 A3"；基线 `6d2e45ad` 之上的第一个提交；59 个文件，+14214 / −13 行） |
-| 文档对齐提交 | 代码提交之后的一个提交，只更新本清单、验证手册、包说明与打包脚本，使它们与已推送状态一致。它记录的是前一个提交，因此这里不写它的 SHA，以分支顶端为准 |
-| 提交状态 | 源码改动已全部提交；分支顶端 = 代码提交 + 文档对齐提交。`git log --oneline -3` 应依次显示文档对齐提交、`af6bcb3c`、`6d2e45ad` |
+| A3 绑定修复 | `42b82597f4d3044803bbc517478640c89bbbb669`。请取回包含该提交的分支，验证包对应的完整 HEAD 见 `package_info.json` |
 
 用途：视觉预填充的全部改动（`pypto_serving/model/deepseek_v41/visual_reference.py`、`pypto_serving/model/deepseek_v41_a3/visual_prefill.py` 等）都位于本仓库。
 `origin` 判为上游的依据：它是项目组织 `hw-native-sys` 的仓库，`origin/HEAD` 指向 `origin/main`，且 `.gitmodules` 中的子模块也来自同一组织；
@@ -28,8 +27,8 @@ Hugging Face 与 GitHub 的版本号通过各自 API 读取。命令一律为英
 git clone https://github.com/XieYCC/pypto-serving.git pypto-serving
 cd pypto-serving
 git checkout XieYCC/dsv4-a3-multimodal
-git submodule update --init --recursive        # pypto-lib 停在 8a0d53c1b8850c899398463b9a9ce270cd278b7f
-git log --oneline -3                           # 期望：文档对齐提交、af6bcb3c、6d2e45ad
+git submodule update --init --recursive        # pypto-lib 停在 644cba1381b8b1d4c93ac3eda77d18403d2c9728
+git merge-base --is-ancestor 42b82597 HEAD
 
 # 已有上游检出时，不重新 clone，改为添加 fork 远程后取回分支：
 # git remote add fork https://github.com/XieYCC/pypto-serving.git
@@ -46,13 +45,13 @@ git log --oneline -3                           # 期望：文档对齐提交、a
 | 项目 | 值 |
 | --- | --- |
 | 子模块路径 | `pypto-lib`（`.gitmodules`：`url = https://github.com/hw-native-sys/pypto-lib.git`） |
-| 固定提交 | `8a0d53c1b8850c899398463b9a9ce270cd278b7f`（`git submodule status`：`8a0d53c1… pypto-lib (remotes/origin/vllm-599-g8a0d53c1)`） |
+| 固定提交 | `644cba1381b8b1d4c93ac3eda77d18403d2c9728` |
 
 用途：V4.1 A3 W8A8 内核与单设备校验入口（`models/deepseek_v4_1_flash_w8a8/gate.py`、`engram.py` 等）；**不允许修改**。
 
 ```bash
 git clone https://github.com/hw-native-sys/pypto-lib.git pypto-lib
-cd pypto-lib && git checkout 8a0d53c1b8850c899398463b9a9ce270cd278b7f
+cd pypto-lib && git checkout 644cba1381b8b1d4c93ac3eda77d18403d2c9728
 ```
 
 ## (c) pypto（编译框架）及其子模块、pto-isa
@@ -68,7 +67,7 @@ cd pypto-lib && git checkout 8a0d53c1b8850c899398463b9a9ce270cd278b7f
 | pto-isa 仓库 | `https://github.com/hw-native-sys/pto-isa.git`（simpler 的 `simpler_setup/pto_isa.py` 另列镜像 `https://gitcode.com/luohuan40/pto-isa.git`） |
 | pto-isa 固定提交 | `0beeffddf404c17dc7ff26e88c3e90bee1e3413a`（`runtime/pto_isa.pin`；提交日期 2026-12-18，"Merge pull request #493 from chenshengxin2026/gitcode-sync"） |
 
-用途：编译并运行 pypto-lib 内核。cannlab 上已证明：版本不一致时固定版本的 `gate.py` 在 JIT 特化阶段失败（见 `v41-visual-prevalidation.md` 5.1 节）。
+用途：编译并运行 pypto-lib 内核。cannlab 上已证明：旧运行时编译当时的 `gate.py` 时在 JIT 特化阶段失败（见 `v41-visual-prevalidation.md` 5.1 节）。
 
 ```bash
 git clone --recursive https://github.com/hw-native-sys/pypto.git pypto
@@ -213,7 +212,7 @@ python scripts/v41_visual/extract_visual_sidecar.py verify --sidecar /data/model
 | --- | --- | --- |
 | 公开下载地址 | 本次任务没有找到任何公开下载地址，这里也不填写猜测的位置 | not verified（无法证明不存在；已搜索 Hugging Face 公开仓库与下列两个代码仓库） |
 | 所有者的决定 | 内网机器下载官方模型后，在内网机器上转换为 W8A8 | 所有者决定 |
-| 转换程序所在 | **不在** pypto-serving 与 pypto-lib（`8a0d53c1`）中：两处都没有生成 V4.1 A3 W8A8 布局的脚本，搜索范围见 (g.4)。候选转换工具是华为 **msModelSlim**（MindStudio-ModelSlim）的 `msmodelslim quant --model_type DeepSeek-V4.1-Flash --quant_type w8a8`，见 (g.5) | 两个仓库的搜索结果为 verified（源码）；msModelSlim 部分为 not verified（来自其公开文档与 PR #1058、#1100 的说明，本任务未安装、未运行） |
+| 转换程序所在 | **不在** pypto-serving 与 pypto-lib（`644cba13`）中：两处都没有生成 V4.1 A3 W8A8 布局的脚本，搜索范围见 (g.4)。候选转换工具是华为 **msModelSlim**（MindStudio-ModelSlim）的 `msmodelslim quant --model_type DeepSeek-V4.1-Flash --quant_type w8a8`，见 (g.5) | 两个仓库的搜索结果为 verified（源码）；msModelSlim 部分为 not verified（来自其公开文档与 PR #1058、#1100 的说明，本任务未安装、未运行） |
 | 内网位置 | 由所有者填写：`MODEL_DIR=________________________________` | — |
 
 ### (g.2) 服务加载器要求的目录布局（verified，源码）
@@ -245,7 +244,7 @@ A3 加载器 `pypto_serving/model/deepseek_v41_a3/weights.py` 与 `npu_executor.
   `docs/user-guide/*.md`、`docs/developer-guide/*.md`（含 `weight-staging.md`）、`tools/`（只有 `monitor/`）、
   `.github/workflows/`（`ci.yml`、`daily_ci.yml`、`daily_v41_a5.yml` 只使用 runner 上预先存在的 `PYPTO_DSV41_MODEL_DIR`，没有生成 A3 W8A8 检查点的作业）、
   `tests/test_deepseek_v4_conversion.py`。
-- pypto-lib（`8a0d53c1`）：`README.md`、`docs/models/index.md`、`docs/models/deepseek_v4_1_flash_w8a8/index.md`、
+- pypto-lib（`644cba13`）：`README.md`、`docs/models/index.md`、`docs/models/deepseek_v4_1_flash_w8a8/index.md`、
   `models/deepseek_v4_1_flash_w8a8/*.py`（`quant.py`、`config.py` 等只包含量化算子、NZ 打包与测试夹具，没有导出脚本），
   以及按 `convert`、`quant`、`w8a8` 文件名对整个仓库的搜索（只命中 Qwen3.8-27B 的 `hf_weights.py`、`modelslim_quantize_rows` 与 GLM-5.3-Flash 的读取代码，二者与 V4.1 无关）。
 
@@ -360,11 +359,11 @@ python scripts/v41_visual/weight_coverage.py --model-dir "$MODEL_DIR" --source-d
 
 1. 取得代码并初始化子模块，**首选从所有者 fork 取回分支**（命令见 (a) 的首选代码块）。取回后确认：
    `git merge-base --is-ancestor 6d2e45adffcdbab61e98aa13a6c3540df56c2e50 HEAD` 退出码为 0，
-   `git log --oneline -3` 依次显示文档对齐提交、`af6bcb3c`（代码提交）、`6d2e45ad`（基线），
-   `git -C pypto-lib rev-parse HEAD` 为 `8a0d53c1b8850c899398463b9a9ce270cd278b7f`。
+   `git merge-base --is-ancestor 42b82597 HEAD` 退出码为 0，
+   `git -C pypto-lib rev-parse HEAD` 为 `644cba1381b8b1d4c93ac3eda77d18403d2c9728`。
 2. 只有在 fork 不可达时才使用回退方式：检出基线 `6d2e45ad`（见 (a) 的回退注释），再应用验证包中的补丁与文件包
    （`patch/0001-tracked-changes.patch`、`tarball/untracked-files.tar.gz`，命令见 `v41-visual-8card-validation.md` 0.1 节）。
-   应用后 `git status --short` 应显示 12 个已跟踪文件被修改以及新增的未跟踪文件。
+   另需按手册检出 pypto-lib `644cba13`，补丁不携带子模块源码。文件清单以 `package_info.json` 为准。
 3. 准备权重，按 (g) 的权重路线：
    先按 (f) 的方式一或方式二把官方模型**完整**下载到 `SOURCE_DIR`（实测 475.3 GiB，需要全部 48 个分片）；
    再按 (g.5) 用 msModelSlim 转换为 W8A8 得到 `MODEL_DIR`（转换步骤 not verified），并按 (g.6) 逐项验收，

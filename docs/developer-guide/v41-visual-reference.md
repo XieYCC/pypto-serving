@@ -146,7 +146,7 @@ They do not measure HTTP throughput or the production text fast path.
 
 ### Why this can use native caches
 
-At pypto-lib 8a0d53c1, models/deepseek_v4_1_flash_w8a8/prefill_fwd.py
+At pypto-lib 644cba13, models/deepseek_v4_1_flash_w8a8/prefill_fwd.py
 1035 and 849 take one bias vector per layer and rank. gate.py 335-340,
 410 and 465 broadcast that vector across rows. There is no token mask
 input to that selection. An arbitrary mixed-row launch would require

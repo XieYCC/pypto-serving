@@ -36,9 +36,9 @@ PINS = """V4.1 A3 visual validation: stack pin list
 ========================================
 serving fork           https://github.com/XieYCC/pypto-serving.git
 serving branch         XieYCC/dsv4-a3-multimodal (base commit 6d2e45adffcdbab61e98aa13a6c3540df56c2e50)
-                       code commit af6bcb3c52def488281ed3cf3eae7dae3595aed4, followed by the docs alignment commit
+                       includes A3 array binding fix 42b82597; see package_info.json for the exact serving HEAD
                        fetch the branch from the fork first; the patch and tarball here are the fallback
-pypto-lib submodule   8a0d53c1b8850c899398463b9a9ce270cd278b7f
+pypto-lib submodule   644cba1381b8b1d4c93ac3eda77d18403d2c9728
 pypto (compiler)      315c7572a629f06c0c80b16e05ecb0d4c8689f28   (serving CI pin for the a2a3 job)
 simpler (runtime)     dc6cb311634f473dba18876740da1187ebe5f7c3   (pypto 315c7572 runtime submodule)
 pto-isa               0beeffddf404c17dc7ff26e88c3e90bee1e3413a   (runtime/pto_isa.pin)
