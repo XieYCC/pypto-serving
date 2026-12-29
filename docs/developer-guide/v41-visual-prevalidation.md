@@ -7,11 +7,20 @@
 
 ## 内网完整模型验证更新
 
-**内网 16 卡实测反馈**：pypto `315c7572` 配 pypto-lib `8a0d53c1` 时完整模型运行失败，具体报错未记录。
-此前 cannlab 的 `gate.py` 和 `engram.py` 只验证了单算子，不能据此判断完整模型兼容性。
-内网换用 pypto-lib `644cba13` 后遇到 `engram_lookup` 需要有序 Simpler 张量列表或元组的错误，
-接入 `_bind_phase_args` 后完整模型运行成功。步骤 1 的 `env_check.py` 和 `weight_coverage.py` 均返回 0，无 missing。
-内网补丁无法取回，分支上的绑定逻辑是独立实现，需拉取最新提交、同步子模块后在内网重跑确认。
+根据 2026-12-29 内网 16 卡环境的最终反馈，完整模型使用 pypto `315c7572` 和 pypto-lib `644cba13`，
+并在 V4.1 A3 的 `npu_runner.py` 中通过 `_bind_phase_args` 按 rank 顺序绑定 `engram_lookup` 张量数组。
+分支提交 `42b82597` 包含子模块更新及独立实现的绑定逻辑，`9d375f5a` 同步了验证说明。
+
+旧版 pypto-lib `8a0d53c1` 只在 cannlab 通过了 `gate.py` 和 `engram.py` 单算子校验，
+搭配同一 pypto 运行完整模型时失败，具体报错未记录。原先要求保持旧版的限制已作废。
+
+步骤 1 的 `env_check.py` 和 `weight_coverage.py` 均为 `rc=0`，无 missing。
+步骤 2 纯文本冒烟、步骤 5 `bias_vl` 绑定、步骤 6 三组图像问答和步骤 8 的 `forced_failure` 均通过。
+追问和步骤 8 的其他子项未报告。
+
+本次内网验证需要 BF16 参考才能完成步骤 3、4、7、9，现场未提供该参考。
+目前判断图文正确性的依据是三组图像问答和纯文本冒烟，尚未与 BF16 参考做 logits 比对。
+各步骤状态见 `v41-visual-8card-validation.md` 的“内网最终结果”。
 
 ## cannlab 单算子结论摘要（中文）
 
@@ -192,7 +201,7 @@ process filter matched the stage script's own command line); the filter was corr
 was **not re-run**, because Pod use had ended. The other stages reproduce the hand-launched commands
 that produced the results above and are **not verified** end to end as a driver.
 
-Rules that still apply when resuming: never connect to the Pod by IP, never edit `pypto-lib` or
-`simpler`, never run `decode_fwd`-class fixtures on the Pod (70 GB cgroup limit), do not retry the
+Rules that still apply when resuming: never connect to the Pod by IP, never edit `simpler`,
+never run `decode_fwd`-class fixtures on the Pod (70 GB cgroup limit), do not retry the
 throttled GitHub release host for PTOAS, and do not report any of these steps as language-model
 device validation.

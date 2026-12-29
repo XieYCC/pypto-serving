@@ -6,8 +6,11 @@
 
 分支 `XieYCC/dsv4-a3-multimodal` 已推送到所有者 fork `https://github.com/XieYCC/pypto-serving.git`
 （包含 A3 参数绑定修复 `42b82597`）。取回分支后同步子模块，确认 pypto-lib 为 `644cba13`。
-回退安装也需单独检出该子模块版本，
-本包中的补丁与文件包只作回退。
+本包中的补丁与文件包只作回退，回退安装也需单独检出该子模块版本。
+
+内网完整模型使用 pypto `315c7572`、pypto-lib `644cba13` 和 A3 runner 的 `_bind_phase_args`。
+三组图像问答和纯文本冒烟已通过，尚未与 BF16 参考做 logits 比对。
+各步骤结果见 `docs/v41-visual-8card-validation.md` 的“内网最终结果”。
 
 | 目录 | 内容 |
 | --- | --- |

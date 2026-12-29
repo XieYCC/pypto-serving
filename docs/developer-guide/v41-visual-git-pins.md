@@ -47,7 +47,9 @@ git merge-base --is-ancestor 42b82597 HEAD
 | 子模块路径 | `pypto-lib`（`.gitmodules`：`url = https://github.com/hw-native-sys/pypto-lib.git`） |
 | 固定提交 | `644cba1381b8b1d4c93ac3eda77d18403d2c9728` |
 
-用途：V4.1 A3 W8A8 内核与单设备校验入口（`models/deepseek_v4_1_flash_w8a8/gate.py`、`engram.py` 等）；**不允许修改**。
+用途：V4.1 A3 W8A8 内核与单设备校验入口（`models/deepseek_v4_1_flash_w8a8/gate.py`、`engram.py` 等）。
+完整模型验证使用 pypto `315c7572`、pypto-lib `644cba13` 和 A3 runner 的 `_bind_phase_args`。
+此前单算子验证使用的旧版本不再作为完整模型的版本要求。
 
 ```bash
 git clone https://github.com/hw-native-sys/pypto-lib.git pypto-lib

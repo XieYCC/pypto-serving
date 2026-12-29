@@ -2,17 +2,36 @@
 
 本手册面向内网 8 卡 A3 机器（16 个逻辑 NPU），用于验证 V4.1 A3「图像 + 文本」预填充适配。
 每一步都给出**确切命令、预期输出、通过判据、失败处理**，按成本从低到高排序；每步结束立即把结果目录拷出机器。
-全程只使用三种标签：**verified**（有证据）/ **not verified**（未验证）/ **blocked**（无法执行，附原因）。
+验证脚本使用三种标签：**verified**（有证据）/ **not verified**（未验证）/ **blocked**（无法执行，附原因）。
 
 > 适用于分支 `XieYCC/dsv4-a3-multimodal`（基线 `6d2e45ad`，pypto-lib 子模块 `644cba13`）。
 > 该分支已于 2026-12-29 推送到所有者 fork `https://github.com/XieYCC/pypto-serving.git`，
 > 取回命令见 `GIT_PINS.md` (a) 节，需包含绑定修复 `42b82597`。
 
-**内网 16 卡实测反馈**：pypto `315c7572` 配 pypto-lib `8a0d53c1` 时完整模型运行失败，具体报错未记录。
-此前 cannlab 的 `gate.py` 和 `engram.py` 只验证了单算子，不能据此判断完整模型兼容性。
-内网换用 pypto-lib `644cba13` 后遇到 `engram_lookup` 需要有序 Simpler 张量列表或元组的错误，
-接入 `_bind_phase_args` 后完整模型运行成功。步骤 1 的 `env_check.py` 和 `weight_coverage.py` 均返回 0，无 missing。
-内网补丁无法取回，分支上的绑定逻辑是独立实现，需拉取最新提交、同步子模块后在内网重跑确认。
+## 内网最终结果
+
+根据 2026-12-29 内网 16 卡环境的最终反馈，完整模型使用 pypto `315c7572` 和 pypto-lib `644cba13`，
+并在 V4.1 A3 的 `npu_runner.py` 中通过 `_bind_phase_args` 按 rank 顺序绑定 `engram_lookup` 张量数组。
+分支提交 `42b82597` 包含子模块更新及独立实现的绑定逻辑，`9d375f5a` 同步了验证说明。
+
+旧版 pypto-lib `8a0d53c1` 只在 cannlab 通过了 `gate.py` 和 `engram.py` 单算子校验，
+搭配同一 pypto 运行完整模型时失败，具体报错未记录。原先要求保持旧版的限制已作废。
+
+| 步骤 | 名称（`run_validation.py`） | 状态 | 结果与原因 |
+| --- | --- | --- | --- |
+| 1 | 环境与权重预检 | 通过 | `env_check.py` 和 `weight_coverage.py` 均为 `rc=0`，无 missing |
+| 2 | 纯文本冒烟 | 通过 | `text_smoke` 通过 |
+| 3 | 纯文本零回归（对比基线 6d2e45ad） | 未完成 | 内网缺少 BF16 参考 |
+| 4 | 分段不变性（单段 vs 多段连续续算） | 未完成 | 内网缺少 BF16 参考 |
+| 5 | `bias_vl` 绑定检查（vl 与 text 偏置的对比） | 通过 | 内网确认 `bias_vl` 绑定通过 |
+| 6 | 端到端合成图像问答（含追问） | 三组问答通过 | 追问结果未报告 |
+| 7 | 性能（TTFT 分解与 TPOT） | 未完成 | 内网缺少 BF16 参考 |
+| 8 | 健壮性（多图、图中、最高分辨率、强制失败） | 强制失败通过 | `forced_failure` 通过。`two_images`、`image_middle`、`max_resolution`、`wide_banner` 未报告 |
+| 9 | 可选：与 BF16 参考的 logits 对比 | 未完成 | 内网缺少 BF16 参考 logits |
+
+本次内网验证需要 BF16 参考才能完成步骤 3、4、7、9，现场未提供该参考。
+目前判断图文正确性的依据是三组图像问答和纯文本冒烟，尚未与 BF16 参考做 logits 比对。
+表中原因来自现场反馈。脚本仅在步骤 9 显式读取 `bf16_logits`。
 
 ## 0. 开始之前
 
