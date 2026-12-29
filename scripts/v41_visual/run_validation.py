@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import shlex
 import statistics
@@ -51,6 +52,7 @@ def run_cmd(cmd, cwd, log_path, timeout):
         done = subprocess.run([str(c) for c in cmd], cwd=cwd, capture_output=True, text=True, errors="replace",
                               timeout=timeout, encoding="utf-8")
         record["rc"] = done.returncode
+        record["stdout_tail"] = done.stdout[-4096:]
         output = done.stdout + ("\n--- stderr ---\n" + done.stderr if done.stderr else "")
     except subprocess.TimeoutExpired as exc:
         record["error"] = f"timeout after {timeout}s"
@@ -60,7 +62,8 @@ def run_cmd(cmd, cwd, log_path, timeout):
         output = ""
     record["seconds"] = round(time.perf_counter() - started, 2)
     log_path.write_text(f"$ cd {cwd}\n$ {record['cmd']}\n\n{output}\n", encoding="utf-8")
-    record["stdout_tail"] = output[-1500:]
+    if not record["stdout_tail"]:
+        record["stdout_tail"] = output[-1500:]
     return record
 
 
@@ -89,7 +92,7 @@ def planned(cmd, cwd):
 
 class Steps:
     def __init__(self, cfg, out, mock):
-        self.cfg, self.out, self.mock = cfg, Path(out), mock
+        self.cfg, self.out, self.mock = cfg, Path(out).resolve(), mock
         self.py = cfg["python"]
         self.repo = Path(cfg["repo"])
         self.devices = cfg["devices"]
@@ -165,22 +168,30 @@ class Steps:
         if not base:
             return "纯文本零回归（对比基线 6d2e45ad）", [], [check("step3.base_repo", None, "base_repo not configured",
                                                                   blocked_reason="blocked: base_repo not configured")]
+        base = Path(base).resolve()
+        if not self.mock:
+            info = git_info(base)
+            if info["commit"] != "6d2e45adffcdbab61e98aa13a6c3540df56c2e50" or info["dirty"]:
+                raise ValueError("base_repo must point to a clean 6d2e45ad checkout")
         records = self.execute(3, "probe_base", self.probe("base.pt", base), base)
         records += self.execute(3, "probe_branch", self.probe("branch.pt", self.repo), self.repo)
         records += self.execute(3, "compare", compare, self.repo,
-                                mock_cmd=self.script("compare_logits.py") + self.mock_pair())
+                                mock_cmd=self.script("compare_logits.py") + self.mock_pair() if self.mock else None)
         checks = [ok(r) for r in records if not r.get("planned")]
         return "纯文本零回归（对比基线 6d2e45ad）", records, checks
 
-    def mock_pair(self, differ=False):
+    def mock_pair(self, differ=False, reference=False):
         import torch
 
-        d = self.out / "mock_pairs"
+        d = self.out / "mock_pairs" / ("reference" if reference else "different" if differ else "matching")
         d.mkdir(parents=True, exist_ok=True)
         torch.manual_seed(0)
         logits = torch.randn(1, 64)
-        torch.save({"logits": logits, "greedy": [1, 2]}, d / "a.pt")
-        torch.save({"logits": logits + (5.0 if differ else 1e-5), "greedy": [1, 2]}, d / "b.pt")
+        baseline = {"logits": logits, "greedy": [1, 2]}
+        if reference:
+            baseline["precision"] = "bf16-linears"
+        torch.save(baseline, d / "a.pt")
+        torch.save(logits + (5.0 if differ else 1e-5), d / "b.pt")
         return [str(d / "a.pt"), str(d / "b.pt")]
 
     def step4(self):
@@ -193,7 +204,7 @@ class Steps:
         mock = self.script("mock_dry_run.py") + ["--out-dir", str(self.out / "step4")]
         records = self.execute(4, "single_segment", single, self.repo, mock_cmd=mock)
         records += self.execute(4, "split_segments", split, self.repo)
-        records += self.execute(4, "compare", compare, self.repo, mock_cmd=self.script("compare_logits.py") + self.mock_pair())
+        records += self.execute(4, "compare", compare, self.repo, mock_cmd=self.script("compare_logits.py") + self.mock_pair() if self.mock else None)
         checks = [ok(r) for r in records if not r.get("planned")]
         return "分段不变性（单段 vs 多段连续续算）", records, checks
 
@@ -215,7 +226,7 @@ class Steps:
         records = self.execute(5, "bias_vl", vl, self.repo)
         records += self.execute(5, "bias_text", text, self.repo)
         records += self.execute(5, "compare_expect_difference", compare, self.repo,
-                                mock_cmd=self.script("compare_logits.py") + self.mock_pair(differ=True))
+                                mock_cmd=self.script("compare_logits.py") + self.mock_pair(differ=True) if self.mock else None)
         records += self.execute(5, "gate_bias_probe", gate, self.repo, mock_cmd=mock_record(self, 5, "gate_mock"))
         checks = []
         for r in records:
@@ -263,30 +274,35 @@ class Steps:
     def step7(self):
         reps = self.cfg.get("perf_reps", 3)
         text = self.example("--ids", self.text_ids(), "--new-tokens", str(self.cfg["new_tokens"]), "--measure-vision")
-        image, _ = self.image_case(7, "perf_image", ["three_red_circles.png"],
-                                   ("--measure-vision", "--new-tokens", str(self.cfg["new_tokens"])))
+        if reps < 1 or self.cfg["new_tokens"] < 2:
+            raise ValueError("Step 7 requires perf_reps >= 1 and new_tokens >= 2")
+        image = self.example("--ids", str(self.out / "ids" / "three_red_circles.json"),
+                             "--image", str(Path(self.cfg["images_dir"]) / "three_red_circles.png"),
+                             "--new-tokens", str(self.cfg["new_tokens"]), "--measure-vision")
         records = []
         timings = {"text": [], "image": []}
         for label, cmd in (("text", text), ("image", image)):
             for i in range(reps):
                 records += self.execute(7, f"perf_{label}_{i}", cmd, self.repo)
                 last = records[-1]
-                if not last.get("planned"):
-                    timings[label].append(last_json(last["stdout_tail"]) or {})
+                if not last.get("planned") and last["rc"] == 0:
+                    row = last_json(last["stdout_tail"]) or {}
+                    keys = ("prefill_seconds", "vision_seconds", "total_seconds")
+                    if (all(isinstance(row.get(k), (int, float)) and math.isfinite(row[k])
+                            and row[k] >= 0 for k in keys)
+                            and row["total_seconds"] >= row["prefill_seconds"]
+                            and (label == "text" or row["vision_seconds"] > 0)):
+                        timings[label].append(row)
         summary = {}
         for label, runs in timings.items():
-            runs = [r for r in runs if r]
-            if runs:
+            if len(runs) == reps:
                 summary[label] = {
                     "prefill_s": statistics.median(r["prefill_seconds"] for r in runs),
                     "vision_s": statistics.median(r.get("vision_seconds", 0) for r in runs),
                     "tpot_s": statistics.median((r["total_seconds"] - r["prefill_seconds"]) / max(self.cfg["new_tokens"] - 1, 1) for r in runs),
                 }
-        checks = [check("step7.timings", None if self.mock else bool(summary), json.dumps(summary),
-                        blocked_reason=None if summary else "not run")]
-        checks.append(check("step7.http_benchmark", None,
-                            "run vllm bench serve against the HTTP server for base and branch (manual)",
-                            blocked_reason="blocked: HTTP image entry is disabled; text benchmark is manual"))
+        checks = [check("step7.timings", None if self.mock else len(summary) == 2, json.dumps(summary),
+                        blocked_reason="mock mode: no timing measurements")]
         return "性能（TTFT 分解与 TPOT）", records, checks
 
     def step8(self):
@@ -319,8 +335,13 @@ class Steps:
         if not ref:
             return "可选：与 BF16 参考的 logits 对比", [], [check("step9.bf16_reference", None, "bf16_logits not configured",
                                                                  blocked_reason="blocked: no BF16 reference logits")]
-        compare = self.script("compare_logits.py") + [ref, str(self.out / "step6" / "three_red_circles.pt")]
-        records = self.execute(9, "compare_bf16", compare, self.repo)
+        if not self.mock and not Path(ref).is_file():
+            raise FileNotFoundError(f"Missing bf16_logits: {ref}")
+        flags = ["--atol", "0.02", "--rtol", "0.02", "--require-bf16-linears"]
+        script = self.script("compare_logits.py")
+        compare = script + [ref, str(self.out / "step6" / "three_red_circles.pt")] + flags
+        mock = script + self.mock_pair(reference=True) + flags if self.mock else None
+        records = self.execute(9, "compare_bf16", compare, self.repo, mock_cmd=mock)
         return "可选：与 BF16 参考的 logits 对比", records, [ok(records[-1])]
 
     TABLE = {1: step1, 2: step2, 3: step3, 4: step4, 5: step5, 6: step6, 7: step7, 8: step8, 9: step9}
@@ -347,7 +368,7 @@ def make_fake_index(directory):
     return directory
 
 
-def prepare_ids(cfg, out):
+def prepare_ids(cfg, out, mock=False):
     """Write the text-only ID file used by several steps (official tokenizer when configured)."""
     ids_dir = Path(out) / "ids"
     ids_dir.mkdir(parents=True, exist_ok=True)
@@ -359,7 +380,9 @@ def prepare_ids(cfg, out):
                "--question", TEXT_PROMPT, "--out", str(text)]
         run_cmd(cmd, cfg["repo"], ids_dir / "make_text_ids.log", 300)
     if not text.is_file():
-        text.write_text(json.dumps([100, 200, 300]), encoding="utf-8")
+        if not mock:
+            raise ValueError("Missing ids/text.json: check ref, tokenizer_dir and make_text_ids.log")
+        text.write_text(json.dumps(list(range(100, 116))), encoding="utf-8")
     return text
 
 
@@ -380,8 +403,13 @@ def main():
         for comp in answers.get("comparisons", []):
             cfg["answers"][comp["name"]] = {"images": [f"{i}.png" for i in comp["images"]], "keywords": comp["keywords"]}
     steps = Steps(cfg, opts.out_dir, opts.mock)
-    prepare_ids(cfg, opts.out_dir)
     wanted = sorted(Steps.TABLE) if opts.steps == "all" else [int(s) for s in opts.steps.split(",")]
+    if not opts.mock and set(wanted) & {4, 7} and cfg["tp"] != 4:
+        parser.error("The visual example requires tp=4")
+    if set(wanted) & {2, 3, 4, 7}:
+        prepare_ids(cfg, steps.out, opts.mock)
+    if not opts.mock and 7 in wanted and not (steps.out / "ids" / "three_red_circles.json").is_file():
+        parser.error("Step 7 requires ids/three_red_circles.json under --out-dir")
     report = {"generated_at": now_iso(), "mode": "mock" if opts.mock else "device", "config": cfg,
               "repo": git_info(cfg["repo"]), "steps": []}
     failed = False
@@ -412,7 +440,7 @@ def main():
         md += ["", "## 全部记录", "", "```json", json.dumps(report, indent=1, ensure_ascii=False, default=str), "```", ""]
         paths = write_report(opts.out_dir, "report", report, "\n".join(md))
         print(f"step {number} {title}: {status} -> {paths[1]}")
-    return 1 if failed and not opts.mock else 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

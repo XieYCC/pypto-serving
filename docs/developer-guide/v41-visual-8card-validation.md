@@ -29,7 +29,7 @@
 | 8 | 健壮性（多图、图中、最高分辨率、强制失败） | 强制失败通过 | `forced_failure` 通过。`two_images`、`image_middle`、`max_resolution`、`wide_banner` 未报告 |
 | 9 | 可选：与 BF16 参考的 logits 对比 | 未完成 | 内网缺少 BF16 参考 logits |
 
-本次内网验证需要 BF16 参考才能完成步骤 3、4、7、9，现场未提供该参考。
+现场未提供 BF16 参考，当时将步骤 3、4、7、9 一并暂缓。按下文 1.2 节，前三项可独立执行。
 目前判断图文正确性的依据是三组图像问答和纯文本冒烟，尚未与 BF16 参考做 logits 比对。
 表中原因来自现场反馈。脚本仅在步骤 9 显式读取 `bf16_logits`。
 
@@ -270,7 +270,7 @@ python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['optional']['qua
 | `devices` | 默认 `0,1,...,15` |
 | `base_repo` | 基线 `6d2e45ad` 的 pypto-serving 检出目录（步骤 3 需要） |
 | `images_dir` / `answers_path` | 合成图像目录与手写答案文件 |
-| `bf16_logits` | 可选：BF16 参考首步 logits 的 `.pt` 文件 |
+| `bf16_logits` | 步骤 9 使用的 BF16 线性层参考文件绝对路径，见 1.2 节。未配置时为 `null` |
 
 总入口（逐步或全部）：
 
@@ -281,6 +281,131 @@ python scripts/v41_visual/run_validation.py --config validation.json --out-dir /
 
 每步结束都会重写 `out/report.json` 与 `out/report.md`（含提交号、栈信息、命令、日志路径、样本与结果）。
 **每一步完成后立即把 `out/` 拷出内网机器。**
+
+### 1.2 BF16 参考补齐指南
+
+**先分清四步的输入。** 只有步骤 9 读取 `bf16_logits`。可先在 A3 上独立跑 3、4、7，
+再把参考文件带回内网跑 9。四项都要单独看结果。以下路径相对于同一个新建输出目录 `$OUT`。
+
+| 步骤 | 输入和配置键 | 生产者与产物 |
+| --- | --- | --- |
+| 3 文本零回归 | `base_repo`、当前分支、相同 `model_dir`、`devices`、`tp`、`new_tokens` 和 `ids/text.json` | `text_logits_probe.py --repo` 分别从两个检出目录导入 runner，保存 `step3/base.pt` 和 `step3/branch.pt`，再比较首步 logits |
+| 4 分段不变性 | 同一文本 ID、`model_dir`、`source_dir`、`text_split`，仅用当前分支 | `examples.v41_a3_visual_prefill` 写 `step4/single.pt` 和 `step4/split.pt`。文本长度必须大于切分长度 |
+| 7 性能 | 同上，另需 `images_dir/three_red_circles.png`、`ids/three_red_circles.json` 和 `perf_reps` | 同一 A3 示例分别测文本和单图。`step7/` 下是逐次日志，`report.json` 的 `step7.timings` 给出两组中位数 |
+| 9 首步比较 | `bf16_logits` 指向下文 CUDA 导出的参考文件，候选为固定的 `step6/three_red_circles.pt` | `compare_logits.py` 在 CPU 上读取两份文件，结果见 `step9/` 日志。没有步骤 6 文件时必须先生成 |
+
+#### A. 在 A3 主机准备输入
+
+从已同步子模块的验证分支根目录运行。沿用第 0.3 节的运行环境。另备一份干净的 `6d2e45ad` 基线检出，
+初始化其自身记录的子模块。用 `validation.template.json` 的副本 `validation.json`，把所有尖括号字段替换成
+实际绝对路径。`model_dir` 是 W8A8 目录，`source_dir`、`ref`、`tokenizer_dir` 均可填已有的完整官方目录，
+`base_repo` 是基线根目录，`images_dir` 和 `answers_path` 对应同一批合成图像。`python` 填当前环境解释器的绝对路径。
+保留 `tp=4`、16 个逻辑设备、`new_tokens=8`、`text_split=7`、`perf_reps=3`，将 `bf16_logits` 填为
+`<输出目录绝对路径>/ref/three_red_circles.pt`。以下变量从配置读取，避免两套路径不一致。
+
+```bash
+CFG="$PWD/validation.json"
+read_cfg() { python -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$CFG" "$1"; }
+REF=$(read_cfg ref)
+MODEL_DIR=$(read_cfg model_dir)
+SOURCE_DIR=$(read_cfg source_dir)
+DEVICES=$(read_cfg devices)
+IMAGE="$(read_cfg images_dir)/three_red_circles.png"
+OUT='<输出目录绝对路径>'
+IDS="$OUT/ids/three_red_circles.json"
+Q='How many circles are in the image?'
+python scripts/v41_visual/make_ids.py --ref "$REF" --tokenizer "$(read_cfg tokenizer_dir)" \
+  --question 'The capital of France is' --out "$OUT/ids/text.json"
+python scripts/v41_visual/make_ids.py --ref "$REF" --tokenizer "$(read_cfg tokenizer_dir)" \
+  --image "$IMAGE" --question "$Q" --out "$IDS"
+```
+
+确认第二条打印 `image_placeholders: 1`。若文本不够长，减小 `text_split` 或换长文本重新制备两侧共用的 ID。
+请勿复用 mock 目录。以下第一条只演练，后面三条才占用 A3。每条完成后先查看并归档 `report.json`、
+`report.md` 和对应步骤日志，下一条会重写报告。任何步骤失败都保留现场，单独重跑该步。
+
+```bash
+python scripts/v41_visual/run_validation.py --config "$CFG" --out-dir "$OUT-mock" --steps 3,4,7,9 --mock
+python scripts/v41_visual/run_validation.py --config "$CFG" --out-dir "$OUT" --steps 3
+python scripts/v41_visual/run_validation.py --config "$CFG" --out-dir "$OUT" --steps 4
+python scripts/v41_visual/run_validation.py --config "$CFG" --out-dir "$OUT" --steps 7
+```
+
+步骤 3 的基线可能重现旧栈的完整模型故障。若 `probe_base` 失败，记录两个仓库和子模块的提交号、
+环境和日志，标为阻塞。不要把当前分支当基线，也不要把基线改过后报告为原始 `6d2e45ad` 零回归。
+步骤 4 和 7 不依赖基线。步骤 7 要求两组所有重复均成功。视觉编码是单独计时的额外一次调用，
+不要把它与预填充耗时相加。HTTP 纯文本基准另做，不计入这两组离线测量。
+
+#### B. 保存与参考完全对应的 A3 候选
+
+若已有同一张 PNG、同一份未展开 ID 和默认 `vl` 偏置的首步文件，可复用。只有问答文本时须重新运行：
+
+```bash
+python -m examples.v41_a3_visual_prefill --model "$MODEL_DIR" --source "$SOURCE_DIR" \
+  --devices "$DEVICES" --image "$IMAGE" --ids "$IDS" --new-tokens 8 \
+  --logits-out "$OUT/step6/three_red_circles.pt"
+```
+
+#### C. 在有 CUDA 的参考机上生成参考
+
+**精度范围。** 这里使用从官方发布权重反量化得到的 BF16 线性层参考。Flash-1214 的
+[官方配置](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/1589ebaad349c28fa53ee02584ff0b48c1728522/inference/config.json)
+为 FP8 主干和 FP4 专家。`--bf16-linears` 在严格加载后按 32×32 FP8 块、每行 32 个 FP4 值及其 scale 展开
+量化 Linear 权重，再用 BF16 线性层前向。Engram 表仍按官方实现查行反量化，注意力内部量化保留，输出头为 FP32。
+这不能恢复量化前的参数。若验收要求原生全 BF16 模型，仍需模型提供方给出原始权重与匹配的推理实现，
+本路线不能证明该项通过。仅改配置、把 logits 转为 BF16 或使用 W8A8 自比都不构成参考。
+`examples/v41_visual_oracle.py` 使用缩小的随机算子，`make_golden.py` 用合成权重，均不能生成完整模型 logits。
+
+**资源规划（未实测）**：
+
+- 需要完整官方目录的 48 个分片（约 510.3 GB，见 `GIT_PINS.md`）、索引、分词器和同版本 `inference/`、
+  `encoding/`。官方转换核对完整索引，前向需要嵌入、全部主干层、路由专家、Engram、视觉塔、对齐器和输出头。
+  只有视觉 sidecar 或部分层不够。源目录不要混放其他 safetensors。
+- [官方转换器](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/1589ebaad349c28fa53ee02584ff0b48c1728522/inference/convert.py)
+  在 CPU 上构造各 rank 的字典再写盘。建议主机 RAM 预留 1 TiB，除源文件外预留约 0.7–1 TB 空间给 MP 分片、
+  复制的张量和临时量。BF16 展开发生在显存，不另写全量 BF16 文件。
+- 完整前向依赖官方 CUDA 内核和 NCCL，不能在纯 CPU 或仅有 A3 的主机运行。使用支持官方
+  `inference/requirements.txt` 的环境（含 PyTorch ≥2.10、safetensors ≥0.7、TileLang 0.1.12）和本分支代码。
+  以下按单机 MP=8 规划。粗算两个 Engram 分片约 203 GB，其余约 307 GB 按最多 4 倍展开，
+  合计约 1.43 TB，均分约 179 GB/卡，另有复制、缓存和临时张量。建议先评估 8 张每卡 256 GB 级别或更大显存的 GPU，
+  这不是实测最低配置。不要按 8×80 GB 预估可运行，也不要直接增大 MP，需先核实头数、分组和切分维度。
+- 时间估算只作排期参考。读源、写 MP、重读 MP 共约 1.5 TB，若有效带宽 0.5–2 GB/s，仅 I/O 约 13–50 分钟。
+  CPU 重排、GPU 展开、编译、通信和两次预填充另计，首次建议预留数小时，实际以日志为准。
+
+在参考机相同分支根目录运行。将 A3 使用的 PNG 和 `ids/three_red_circles.json` 原样带过去，问题文本保持一致。
+`REF` 指向参考机上的可信官方目录（版本 `1589ebaa`），`MP_DIR` 使用独立空目录。已有相同版本的 8 路官方
+MP 分片和分词器时跳过转换。下列转换只为 CUDA 推理切分权重，与 A3 的 W8A8 转换无关。
+
+```bash
+REF='<官方 Flash-1214 完整目录>'
+MP_DIR='<CUDA MP 分片目录>'
+IMAGE='<输入目录>/three_red_circles.png'
+IDS='<输入目录>/three_red_circles.json'
+RESULT='<参考输出目录>/three_red_circles.pt'
+Q='How many circles are in the image?'
+python "$REF/inference/convert.py" --hf-ckpt-path "$REF" --save-path "$MP_DIR" --model-parallel 8
+PYTHONPATH="$REF/inference:$REF/encoding:$PWD" torchrun --standalone --nproc-per-node=8 \
+  -m examples.v41_visual_reference --checkpoint "$MP_DIR" --config "$REF/inference/config.json" \
+  --image "$IMAGE" --ids "$IDS" --question "$Q" --tokens 1 --bf16-linears --logits-out "$RESULT"
+```
+
+程序先核对分词结果，再对官方和分支的图像预填充做一致性检查。仅 rank 0 写参考文件。
+若分词、严格加载、显存或内部一致性检查失败，保留错误，勿沿用旧文件。将 `$RESULT` 原样拷回 A3 机
+`bf16_logits` 指定的位置，核对传输前后的 SHA256。只需传回这一份文件。单行 FP32 logits
+为 `1 × 129280 × 4 = 517120` 字节，含 PyTorch 封装约 0.52 MB，无需传回 MP 分片。
+
+#### D. 在 A3 主机用 CPU 比较
+
+恢复 A 节的 `CFG` 和 `OUT`，候选与参考分开放置。该命令只执行比较，不启动设备。
+
+```bash
+python scripts/v41_visual/run_validation.py --config "$CFG" --out-dir "$OUT" --steps 9
+```
+
+查 `step9/` 日志，要求形状一致、数值有限、`atol=rtol=0.02` 的 `allclose` 和 argmax 同时通过。
+保存 `max_abs_diff`、`mean_abs_diff` 和完整报告。失败先核对图像、ID、版本和精度，勿为通过临时放宽阈值。
+`--mock` 只比较合成数据；`make_ids.py`、A3 示例和 CUDA 示例可加 `--dry-run` 检查参数，
+不执行实际分词或设备计算。官方转换器没有 dry-run，参数检查不代表转换或全模型推理成功。
 
 ## 2. 步骤（成本由低到高）
 
@@ -320,8 +445,8 @@ pypto-serving --model "$MODEL_DIR" --platform a2a3 --devices "$DEVICES" --tp 4 -
 ### 步骤 3：纯文本零回归（对比基线 `6d2e45ad`）
 
 ```bash
-# 基线检出目录中：
-python /path/to/branch/scripts/v41_visual/text_logits_probe.py --repo /path/to/base --model "$MODEL_DIR" \
+# 在本分支根目录运行，BASE_REPO 指向独立的基线检出：
+python scripts/v41_visual/text_logits_probe.py --repo "$BASE_REPO" --model "$MODEL_DIR" \
   --devices "$DEVICES" --tp 4 --ids out/ids/text.json --new-tokens 8 --out out/step3/base.pt
 # 本分支检出目录中：
 python scripts/v41_visual/text_logits_probe.py --repo . --model "$MODEL_DIR" \
@@ -372,12 +497,12 @@ cannlab 上已 verified 的参考值：单 die 探针 17/17 行因偏置不同�
 python scripts/v41_visual/make_ids.py --ref "$REF" --tokenizer "$TOKENIZER" --image outputs/v41-visual-images/three_red_circles.png \
   --question "How many circles are in the image?" --out out/ids/three_red_circles.json
 python -m examples.v41_a3_visual_prefill --model "$MODEL_DIR" --source "$SOURCE_DIR" --devices "$DEVICES" \
-  --ids out/ids/three_red_circles.json --image outputs/v41-visual-images/three_red_circles.png --new-tokens 16
+  --ids out/ids/three_red_circles.json --image outputs/v41-visual-images/three_red_circles.png --new-tokens 16 --logits-out out/step6/three_red_circles.pt
 # 追问：把第一轮问答写进提示，再次预填充
 python scripts/v41_visual/make_ids.py --ref "$REF" --tokenizer "$TOKENIZER" --image outputs/v41-visual-images/three_red_circles.png \
   --question "How many circles are in the image?" --assistant-text "There are three circles." \
   --follow-up "What color are they?" --out out/ids/follow_up.json
-python -m examples.v41_visual/make_ids.py --tokenizer "$TOKENIZER" --decode out/ids/answer_ids.json
+python scripts/v41_visual/make_ids.py --tokenizer "$TOKENIZER" --decode out/ids/answer_ids.json
 ```
 
 预期输出：第一条命令打印 `image_placeholders: 1`；生成文本包含答案关键词（`expected_answers.json`：
@@ -421,7 +546,7 @@ python -m examples.v41_a3_visual_prefill ... --ids out/ids/bad_placeholders.json
 ### 步骤 9（可选）：与 BF16 参考 logits 对比
 
 ```bash
-python scripts/v41_visual/compare_logits.py "$BF16_LOGITS" out/step6/three_red_circles.pt --atol 2e-2 --rtol 2e-2
+python scripts/v41_visual/compare_logits.py "$BF16_LOGITS" out/step6/three_red_circles.pt --atol 2e-2 --rtol 2e-2 --require-bf16-linears
 ```
 
 预期输出：`passed: true` 与 `max_abs_diff`。通过判据：在 W8A8 量化误差范围内一致；无 BF16 参考时标为 blocked。

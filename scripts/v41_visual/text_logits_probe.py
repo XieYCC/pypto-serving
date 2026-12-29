@@ -16,12 +16,19 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 import torch
 
-REPO = Path(__file__).resolve().parents[2]
+# Select the checkout before importing any serving module, including for --dry-run.
+repo_parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+repo_parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[2])
+REPO = repo_parser.parse_known_args()[0].repo.resolve()
+if not (REPO / "pypto_serving").is_dir():
+    repo_parser.error("--repo must contain pypto_serving")
+os.environ["PYPTO_LIB_ROOT"] = str(REPO / "pypto-lib")
 sys.path.insert(0, str(REPO))
 from _common import git_info, now_iso  # noqa: E402
 
@@ -49,7 +56,7 @@ def build_runtime(path, devices, tp):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, parents=[repo_parser], allow_abbrev=False)
     parser.add_argument("--model", type=Path, required=True, help="A3 W8A8 directory")
     parser.add_argument("--devices", required=True, help="16 comma-separated device IDs")
     parser.add_argument("--tp", type=int, choices=(1, 2, 4), default=4)
@@ -90,7 +97,7 @@ def main():
             prepared = runner.prepare_prefill(batch, buffer_slot=0)
             pending = runner.dispatch_prepared_prefill(batch, prepared)
             result = runner.reclaim_prepared_prefill(pending)
-        first = result.logits
+        first = result.logits.detach().cpu().clone()
         greedy = [int(first.argmax(-1))]
         for step in range(1, opts.new_tokens):
             logits = runner.run_prepared_decode(DecodeBatch(

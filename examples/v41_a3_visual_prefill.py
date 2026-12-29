@@ -52,6 +52,7 @@ def main():
                         help="Debug split of text spans into fixed-size continuation launches")
     parser.add_argument("--measure-vision", action="store_true",
                         help="Also time CPU vision encoding separately from the prefill")
+    parser.add_argument("--dry-run", action="store_true", help="Validate prompt and config without an NPU")
     opts = parser.parse_args()
     if not 1 <= opts.new_tokens < 8192:
         parser.error("--new-tokens must be between 1 and 8191")
@@ -66,6 +67,11 @@ def main():
             images.append(image.convert("RGB"))
     ids = json.loads(opts.ids.read_text(encoding="utf-8"))
     prompt = prepare_prompt(ids, images, max_length=runtime.max_seq_len - opts.new_tokens)
+    if opts.text_segment_tokens and len(ids) <= opts.text_segment_tokens and not images:
+        parser.error("Text prompt must be longer than the split size")
+    if opts.dry_run:
+        print(json.dumps({"prompt_tokens": len(prompt.ids), "images": len(images)}))
+        return
     runner = A3ModelRunner(
         model_dir=opts.model, device_ids=devices, runtime=runtime, vocab_size=V41_A3_DEFAULTS.vocab_size,
         visual_prefill=True, execution_role="mixed", engram_storage="host",
