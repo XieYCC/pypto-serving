@@ -21,17 +21,15 @@
 | --- | --- | --- | --- |
 | 1 | 环境与权重预检 | 通过 | `env_check.py` 和 `weight_coverage.py` 均为 `rc=0`，无 missing |
 | 2 | 纯文本冒烟 | 通过 | `text_smoke` 通过 |
-| 3 | 纯文本零回归（对比基线 6d2e45ad） | 未完成 | 内网缺少 BF16 参考 |
-| 4 | 分段不变性（单段 vs 多段连续续算） | 未完成 | 内网缺少 BF16 参考 |
+| 3 | 纯文本零回归（对比基线 6d2e45ad） | 待内网执行 | 比较基线与当前分支的 W8A8 输出 |
+| 4 | 分段不变性（单段 vs 多段连续续算） | 待内网执行 | 比较当前分支单段与多段预填充的输出 |
 | 5 | `bias_vl` 绑定检查（vl 与 text 偏置的对比） | 通过 | 内网确认 `bias_vl` 绑定通过 |
 | 6 | 端到端合成图像问答（含追问） | 三组问答通过 | 追问结果未报告 |
-| 7 | 性能（TTFT 分解与 TPOT） | 未完成 | 内网缺少 BF16 参考 |
+| 7 | 性能（TTFT 分解与 TPOT） | 待内网执行 | 在 A3 上分别测量纯文本和单图请求 |
 | 8 | 健壮性（多图、图中、最高分辨率、强制失败） | 强制失败通过 | `forced_failure` 通过。`two_images`、`image_middle`、`max_resolution`、`wide_banner` 未报告 |
-| 9 | 可选：与 BF16 参考的 logits 对比 | 未完成 | 内网缺少 BF16 参考 logits |
+| 9 | 可选：与 BF16 参考的 logits 对比 | 未验证 | 按当前方案，生成 BF16 线性层参考需要单机 8 张 CUDA GPU，每卡约 256 GB 显存。目前没有这类机器，项目负责人于 2026-12-29 决定暂缓 |
 
-现场未提供 BF16 参考，当时将步骤 3、4、7、9 一并暂缓。按下文 1.2 节，前三项可独立执行。
 目前判断图文正确性的依据是三组图像问答和纯文本冒烟，尚未与 BF16 参考做 logits 比对。
-表中原因来自现场反馈。脚本仅在步骤 9 显式读取 `bf16_logits`。
 
 ## 0. 开始之前
 
@@ -284,8 +282,8 @@ python scripts/v41_visual/run_validation.py --config validation.json --out-dir /
 
 ### 1.2 BF16 参考补齐指南
 
-**先分清四步的输入。** 只有步骤 9 读取 `bf16_logits`。可先在 A3 上独立跑 3、4、7，
-再把参考文件带回内网跑 9。四项都要单独看结果。以下路径相对于同一个新建输出目录 `$OUT`。
+**当前先按 A 节在内网执行步骤 3、4、7。** 步骤 9 目前不具备执行条件，保留 B 至 D 节供日后有合适的 CUDA 机器时使用。
+只有步骤 9 读取 `bf16_logits`。以下路径相对于同一个新建输出目录 `$OUT`。
 
 | 步骤 | 输入和配置键 | 生产者与产物 |
 | --- | --- | --- |
@@ -300,7 +298,7 @@ python scripts/v41_visual/run_validation.py --config validation.json --out-dir /
 初始化其自身记录的子模块。用 `validation.template.json` 的副本 `validation.json`，把所有尖括号字段替换成
 实际绝对路径。`model_dir` 是 W8A8 目录，`source_dir`、`ref`、`tokenizer_dir` 均可填已有的完整官方目录，
 `base_repo` 是基线根目录，`images_dir` 和 `answers_path` 对应同一批合成图像。`python` 填当前环境解释器的绝对路径。
-保留 `tp=4`、16 个逻辑设备、`new_tokens=8`、`text_split=7`、`perf_reps=3`，将 `bf16_logits` 填为
+保留 `tp=4`、16 个逻辑设备、`new_tokens=8`、`text_split=7`、`perf_reps=3`，`bf16_logits` 保持为 `null`。日后执行步骤 9 时再填入
 `<输出目录绝对路径>/ref/three_red_circles.pt`。以下变量从配置读取，避免两套路径不一致。
 
 ```bash
@@ -325,7 +323,7 @@ python scripts/v41_visual/make_ids.py --ref "$REF" --tokenizer "$(read_cfg token
 `report.md` 和对应步骤日志，下一条会重写报告。任何步骤失败都保留现场，单独重跑该步。
 
 ```bash
-python scripts/v41_visual/run_validation.py --config "$CFG" --out-dir "$OUT-mock" --steps 3,4,7,9 --mock
+python scripts/v41_visual/run_validation.py --config "$CFG" --out-dir "$OUT-mock" --steps 3,4,7 --mock
 python scripts/v41_visual/run_validation.py --config "$CFG" --out-dir "$OUT" --steps 3
 python scripts/v41_visual/run_validation.py --config "$CFG" --out-dir "$OUT" --steps 4
 python scripts/v41_visual/run_validation.py --config "$CFG" --out-dir "$OUT" --steps 7
