@@ -54,11 +54,16 @@ def staging_patterns():
     return patterns
 
 
+INDEX_NAMES = ("quant_model_weights.safetensors.index.json", "model.safetensors.index.json")
+
+
 def load_index(directory):
     directory = Path(directory)
-    index = directory / "model.safetensors.index.json"
-    if index.is_file():
-        return json.loads(index.read_text(encoding="utf-8"))["weight_map"]
+    # Prefer the A3 loader index over a stale HF index left by conversion.
+    for name in INDEX_NAMES:
+        index = directory / name
+        if index.is_file():
+            return json.loads(index.read_text(encoding="utf-8"))["weight_map"]
     single = sorted(directory.glob("*.safetensors"))
     if len(single) != 1:
         return None
@@ -108,7 +113,7 @@ def main():
         weight_map = load_index(directory)
         entry = {"path": directory, "tensors": len(weight_map) if weight_map else None}
         if not weight_map:
-            entry["error"] = "no model.safetensors.index.json and not exactly one safetensors shard"
+            entry["error"] = f"no {INDEX_NAMES[0]} or {INDEX_NAMES[1]} and not exactly one safetensors shard"
             report["directories"][label] = entry
             checks.append(check(f"{label}.index", False, entry["error"]))
             continue

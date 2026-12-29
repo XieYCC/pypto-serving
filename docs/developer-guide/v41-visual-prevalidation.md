@@ -26,7 +26,7 @@ submodule `8a0d53c1`. All changes are uncommitted. Only `pypto-serving` was modi
 `simpler` were only read and executed, never edited.
 
 Access route: dev env jump host over SSH, then `remote_tool.sh exec --no-sync --command ...` with
-`DEVENV_API_BASE=https://dev.gitcode.com/api/v1/proxy`. No Pod IP was ever used directly. The Pod was
+`DEVENV_API_BASE=<dev-env-api-base>`. No Pod IP was ever used directly. The Pod was
 powered on by `remote_tool.sh` (the first `exec` of the day took 2m28s including power-on and SSH readiness)
 and shut down through `remote_tool.sh shutdown` at **00:00:38 CST on 2026-12-29** (`NPU_PHASE=Stopped`
 in the tool cache). The final process sweep before that shutdown was waived by the coordinator: the
@@ -40,7 +40,7 @@ All rows are **verified** from `npu-smi`, `env_check.py` and shell probes unless
 
 | Item | Observation |
 | --- | --- |
-| Pod / host | `c36744a57de94e528ef23fbe560f62d1`, aarch64, Linux 5.10.0-182.0.0.95.r2220_156.hce2 |
+| Pod / host | `<pod-id>`, aarch64, Linux 5.10.0-182.0.0.95.r2220_156.hce2 |
 | NPU | NPU ID 4, name `Ascend910`, 2 chips (logic IDs 0 and 1, Phy-ID 8 and 9) plus one MCU; `torch.npu` reports `Ascend910_9362` for both |
 | Logical devices visible | 2 (`torch.npu.device_count() == 2`; a 1024-element allocation succeeded on each) |
 | HBM | `65536 / 65536 MB` per chip in `npu-smi info`; 61.27 GB and 61.28 GB via `torch.npu.get_device_properties` |
@@ -51,17 +51,17 @@ All rows are **verified** from `npu-smi`, `env_check.py` and shell probes unless
 | CANN | `9.2.0` at `/home/developer/Ascend/cann-9.2.0` (build timestamp 20260903); `set_env.sh` present |
 | Python | `/opt/buildtools/python-3.12.9` (3.12.9); `/usr/local/bin/python` is a symlink to it |
 | Torch stack | `torch 2.14.0+cpu`, `torch_npu 2.14.0+gitec69335` (user site), numpy 2.2.6, pillow 13.0.0, safetensors 0.8.0, pytest 8.3.2 |
-| Deploy stack (pre-existing) | source-built `pypto 0.1.0` and `simpler` in `/mnt/workspace/pypto_serving_deploy/pypto_runtime`, built from `/mnt/workspace/pypto` at `9e28e61b` (2026-11-08), runtime submodule `391b2fbc`, `pto_isa.pin` `f83d4b7e`; ptoas `0.72` (cp312) in `ptoas_venv`; env recipe `source /mnt/workspace/pypto_serving_deploy/env_npu.sh` |
+| Deploy stack (pre-existing) | source-built `pypto 0.1.0` and `simpler` in `<workspace-root>/pypto_serving_deploy/pypto_runtime`, built from `<workspace-root>/pypto` at `9e28e61b` (2026-11-08), runtime submodule `391b2fbc`, `pto_isa.pin` `f83d4b7e`; ptoas `0.72` (cp312) in `ptoas_venv`; env recipe `source <workspace-root>/pypto_serving_deploy/env_npu.sh` |
 | Build toolchain | cmake 3.20.5, g++ 13.3.0, ccec (clang 15.0.5), git 2.43.0; `ninja` only inside `~/pypto_build_venv` or the deploy's `ninja_bin` stash |
 | Pinned stack built this round | `~/v41-preval/pypto_runtime_315c`: pypto `315c7572a629f06c0c80b16e05ecb0d4c8689f28`, simpler `dc6cb311634f473dba18876740da1187ebe5f7c3`, pto-isa `0beeffdd…` (resolved by `ensure_pto_isa_root()`); `~/v41-preval/ptoas_venv_080`: ptoas 0.80 from the cp312 wheel |
 | `task-submit` | **not present** on the Pod (`command not found`). Device jobs run directly in the Pod shell |
 | CPU / RAM | 40 cores; 229 GB visible, container cgroup limit 70.3 GB |
 | `/dev/shm` | 64 MB; the remount in `env_npu.sh` failed this time (`WARN: cannot enlarge /dev/shm`) |
-| Disk | `/home` 196 GB (159 GB free), `/mnt/workspace` 196 GB (115 GB free), `/mnt/dyn-3` 491 GB (465 GB free), `/mnt/dyn-1,2,4,5` empty |
+| Disk | `/home` 196 GB (159 GB free), `<workspace-root>` 196 GB (115 GB free), `/mnt/dyn-3` 491 GB (465 GB free), `/mnt/dyn-1,2,4,5` empty |
 | Network | `pypi.org`, `pypi.tuna.tsinghua.edu.cn`, `repo.huaweicloud.com`, `gitee.com` and `github.com` reachable (HTTP 200); `pip download` works; the GitHub release asset host is throttled to roughly 8 KB/s from the Pod |
-| Weights | **No DeepSeek V4 / V4.1 weights** (W8A8 or BF16), no official vision tower or aligner tensors and no official `inference/` directory on any mount. A `find` over `/home` and `/mnt` (all file systems, caches and checkouts pruned) for safetensors files above 1 GB lists only the eight `Qwen3-14B` shards (`model_type: qwen3`) under `/mnt/workspace/offline_deploy_kit/`; no `.gguf`, `.pt`, `.bin` or `.ckpt` above 1 GB exists |
-| Existing checkouts | `/mnt/workspace/pypto-serving` on branch `dsv4-a3-diag` at `b0bd07e5` with pypto-lib `b127ab43`; an older offline deploy kit (`offline_deploy_kit`, built for a CANN 9.0.1 / Python 3.11 intranet host) |
-| Prior device results on this Pod | recorded in `/mnt/workspace/pypto_serving_deploy/README.md`: DeepSeek V4-Flash golden cases 6/7 PASS on two dies; `decode_fwd` runs out of the 70 GB cgroup limit. **not verified** this round |
+| Weights | **No DeepSeek V4 / V4.1 weights** (W8A8 or BF16), no official vision tower or aligner tensors and no official `inference/` directory on any mount. A `find` over `/home` and `/mnt` (all file systems, caches and checkouts pruned) for safetensors files above 1 GB lists only the eight `Qwen3-14B` shards (`model_type: qwen3`) under `<workspace-root>/offline_deploy_kit/`; no `.gguf`, `.pt`, `.bin` or `.ckpt` above 1 GB exists |
+| Existing checkouts | `<workspace-root>/pypto-serving` on branch `dsv4-a3-diag` at `b0bd07e5` with pypto-lib `b127ab43`; an older offline deploy kit (`offline_deploy_kit`, built for a CANN 9.0.1 / Python 3.11 intranet host) |
+| Prior device results on this Pod | recorded in `<workspace-root>/pypto_serving_deploy/README.md`: DeepSeek V4-Flash golden cases 6/7 PASS on two dies; `decode_fwd` runs out of the 70 GB cgroup limit. **not verified** this round |
 
 ## 3. Phase 1b: what two logical devices allow without modifying pypto-lib or simpler
 
@@ -126,9 +126,9 @@ All rows are **verified** from `npu-smi`, `env_check.py` and shell probes unless
 
 ### 5.2 Pitfalls observed on cannlab
 
-- `remote_tool.sh` syncs `/mnt/workspace` from the CPU container with `rsync --delete`
+- `remote_tool.sh` syncs `<workspace-root>` from the CPU container with `rsync --delete`
   (`/usr/local/bin/remote_tool.sh:1126`). Every `exec` must carry `--no-sync`; a directory created under
-  `/mnt/workspace` during one `exec` was gone at the start of the next one (**verified**). Keep working
+  `<workspace-root>` during one `exec` was gone at the start of the next one (**verified**). Keep working
   files under the Pod home directory (`~/v41-preval`), which survived across `exec` calls and Pod power cycles.
 - The user-level recipe `PYTHONPATH=$HOME/pyfix312` is for the CPU container's Python 3.12.3. With the
   Pod's Python 3.12.9 it shadows standard-library extension modules and `import torch` dies with
@@ -171,10 +171,11 @@ Re-running the Pod-side steps takes two commands from the repository root on Win
 inside them uses `exec --no-sync`):
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\v41_visual\cannlab\ship_to_devenv.ps1
-ssh <dev-env-ssh-alias> "bash /mnt/workspace/v41-preval/ship/resume_cannlab.sh all"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\v41_visual\cannlab\ship_to_devenv.ps1 -HostAlias '<dev-env-ssh-alias>' -WorkspaceRoot '<workspace-root>'
+ssh '<dev-env-ssh-alias>' "export DEVENV_API_BASE='<dev-env-api-base>' V41_WORKSPACE='<workspace-root>'; bash '<workspace-root>/v41-preval/ship/resume_cannlab.sh' all"
 ```
 
+Use the same absolute workspace path on both hosts. Set both variables on the dev env for each invocation.
 Stages can be run singly (`resume_cannlab.sh env|smoke|stack|launch-checks|poll|cleanup|shutdown`). The
 `env` stage of the driver ran end to end through `exec --no-sync` (13 s) and resolved `pypto`, `simpler`
 and `ptoas.bin` to the pinned stack. The `cleanup` stage killed its own shell on its first run (the

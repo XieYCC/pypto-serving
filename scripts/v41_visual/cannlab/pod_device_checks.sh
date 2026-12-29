@@ -3,8 +3,9 @@
 # Launch detached:
 #   nohup setsid bash ~/v41-preval/pod_device_checks.sh > ~/v41-preval/logs/device_checks.log 2>&1 < /dev/null &
 set -u
+: "${V41_WORKSPACE:?set the shared workspace path}"
 H=$HOME/v41-preval
-source /mnt/workspace/pypto_serving_deploy/env_npu.sh >/dev/null 2>&1
+source "$V41_WORKSPACE/pypto_serving_deploy/env_npu.sh" >/dev/null 2>&1
 export PYTHONPATH=$H/pypto_runtime_315c:$H/pypto-lib:$PYTHONPATH
 export PYPTO_LIB_ROOT=$H/pypto-lib
 export PTOAS_ROOT=$H/ptoas_venv_080

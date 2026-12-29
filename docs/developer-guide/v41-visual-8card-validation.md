@@ -137,14 +137,14 @@ python3.12 -c "import PIL; print(PIL.__version__)"        # 联网机器也可�
 ### 0.4 cannlab 侧操作的硬性规则（如需在 cannlab 上执行任何步骤）
 
 - **每一次** `remote_tool.sh exec` 都必须带 `--no-sync`：`remote_tool.sh exec --no-sync --command '<cmd>'`。
-  不带该参数会触发 `rsync --delete` 覆盖 `/mnt/workspace`，已多次毁掉其他任务的文件。
-- 自己的文件一律放在 Pod 的 HOME 目录（如 `~/v41-preval`），不要放在 `/mnt/workspace`。
+  不带该参数会触发 `rsync --delete` 覆盖 `<workspace-root>`，已多次毁掉其他任务的文件。
+- 自己的文件一律放在 Pod 的 HOME 目录（如 `~/v41-preval`），不要放在 `<workspace-root>`。
 - 长任务用 `nohup setsid bash <脚本> > <日志> 2>&1 < /dev/null &` 启动（注意 `cd X && nohup ... &` 会让子 shell
   持有 ssh 管道而阻塞会话），再用短 exec 轮询日志。
 - 结束前用一次 `--no-sync` exec 列出并清理自己在 `v41-preval` 下的进程，附上 `npu-smi info` 进程表，然后
   `remote_tool.sh shutdown`。禁止直连 Pod IP。
 - Pod 上 `~/pyfix312` 只适用于 CPU 容器的 Python 3.12.3；在 Pod 的 3.12.9 上加入 `PYTHONPATH` 会让
-  `import torch` 段错误。Pod 上使用 `/mnt/workspace/pypto_serving_deploy/env_npu.sh`。
+  `import torch` 段错误。Pod 上使用 `<workspace-root>/pypto_serving_deploy/env_npu.sh`。
 
 ## 1. 配置文件
 
@@ -154,7 +154,7 @@ python3.12 -c "import PIL; print(PIL.__version__)"        # 联网机器也可�
 
 | 权重集 | 用途 | 位置 |
 | --- | --- | --- |
-| V4.1 A3 **W8A8 检查点**（内部工件） | 语言模型的全部内核（`--model`） | 内网机器，所有者提供 |
+| V4.1 A3 **W8A8 检查点**（Ascend `W8A8_DYNAMIC` 布局） | 语言模型的全部内核（`--model`） | 内网机器上由官方模型转换得到（见 1.0.1），或由所有者提供；尚未找到公开下载地址 |
 | 官方 **DeepSeek-V4.1-Flash-1214** 目录中的视觉侧张量 | 视觉塔、aligner、图像边界向量、主干与 MTP 的 `bias_vl`（`--source`） | 完整官方目录，或按下文构建的 sidecar |
 
 视觉路径从官方目录读取的张量共 **309 个，970,599,936 字节（925.64 MiB）**（数字来自 Hugging Face 仓库
@@ -190,13 +190,56 @@ python scripts/v41_visual/extract_visual_sidecar.py verify --sidecar /data/model
 `verify` 全部 `verified`。失败处理：`sidecar.matches_manifest` 失败说明文件损坏，重新 `build`；
 `sidecar.matches_tensor_list` 失败说明源目录版本与清单版本不一致，用 `--revision` 重新 `measure` 后再比对。
 
+#### 1.0.1 权重路线：在内网由官方模型转换出 W8A8
+
+内网机器没有现成的 W8A8 检查点，也尚未找到公开下载地址；所有者决定在内网机器上由官方模型转换。
+完整的依据、源码行号、验收清单与待确认事项见 `GIT_PINS.md` 的 (g) 节，这里只给出顺序与命令。
+转换程序不在 pypto-serving 与 pypto-lib 中：两个仓库自带的 `scripts/convert_deepseek_v4_to_w8a8.py` 与官方仓库的
+`inference/convert.py` 都**不是**这条路线的步骤（原因见 `GIT_PINS.md` (g.3)）。候选转换工具是 msModelSlim。
+
+| 步骤 | 做什么 | 磁盘（实测） | 依据 |
+| --- | --- | --- | --- |
+| 1 | 按 `GIT_PINS.md` (f) 的方式一或方式二，把官方模型**完整**下载到 `SOURCE_DIR` | 48 个分片共 510,296,712,944 字节（475.25 GiB） | verified（实测，Hugging Face 文件元数据） |
+| 2 | 用 msModelSlim 把 `SOURCE_DIR` 量化为 W8A8，得到 `MODEL_DIR` | 输出大小**未测量** | 命令来自 msModelSlim 的公开文档，**not verified** |
+| 3 | 按 `GIT_PINS.md` (g.6) 验收 `MODEL_DIR`，不满足要求时停止并核实转换流程 | — | 加载器的要求 verified（源码）；msModelSlim 的导出能否直接满足 not verified |
+| 4 | 若 `MODEL_DIR` 不含视觉侧张量，从 `SOURCE_DIR` 提取 sidecar，或让 `--source` 直接指向 `SOURCE_DIR` | sidecar 925.64 MiB | verified（实测） |
+
+```bash
+# 步骤 1：完整下载（需要全部 48 个分片，包括存放 Engram 表的 model-00047 与 model-00048）
+huggingface-cli download deepseek-ai/DeepSeek-V4.1-Flash-1214 \
+  --revision 1589ebaad349c28fa53ee02584ff0b48c1728522 \
+  --local-dir /data/models/DeepSeek-V4.1-Flash-1214
+
+# 步骤 2：转换（not verified：命令形态来自 msModelSlim 的 CLI 文档与 PR #1100；设备编号按实际空闲情况填写）
+git clone https://gitcode.com/Ascend/msmodelslim
+cd msmodelslim && bash install.sh && cd ..
+export OMP_NUM_THREADS=32
+msmodelslim quant \
+  --model_type DeepSeek-V4.1-Flash \
+  --model_path /data/models/DeepSeek-V4.1-Flash-1214 \
+  --save_path /data/models/DeepSeek-V4.1-Flash-W8A8-A3 \
+  --quant_type w8a8 \
+  --device npu --device_id 0 1 2 3 \
+  --trust_remote_code true
+
+# 步骤 3：验收。四条命令的期望输出依次是：W8A8_DYNAMIC、ascend、True、optional/quarot.safetensors
+MODEL_DIR=/data/models/DeepSeek-V4.1-Flash-W8A8-A3
+python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('model_quant_type'))" "$MODEL_DIR/quant_model_description.json"
+python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('quantization_config',{}).get('quant_method'))" "$MODEL_DIR/config.json"
+python3 -c "import json,sys; c=json.load(open(sys.argv[1])); print(c.get('engram_rotation_config')=={'value_projection_rotated':True,'value_basis':'quarot_global','key_and_gate_basis':'original','runtime_delta_rotation':False})" "$MODEL_DIR/config.json"
+python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['optional']['quarot']['rotation_map']['global_rotation'])" "$MODEL_DIR/quant_model_description.json"
+```
+
+步骤 3 仅检查元数据。任何一项不符都应停止，核实量化方式、Engram 旋转基底和实际矩阵后重新导出。
+不能仅修改配置来宣称兼容；通过这些检查仍需验证真实权重加载和推理。
+
 ### 1.1 配置文件
 
 复制 `scripts/v41_visual/validation.template.json` 为 `validation.json` 并填写路径：
 
 | 字段 | 说明 |
 | --- | --- |
-| `model_dir` | V4.1 A3 W8A8 检查点目录（含 `config.json` 与 `model.safetensors.index.json`） |
+| `model_dir` | V4.1 A3 W8A8 检查点目录（含 `config.json`、`quant_model_description.json` 与 `quant_model_weights.safetensors.index.json`；见 1.0.1 与 `GIT_PINS.md` (g.2)） |
 | `source_dir` | 官方 Flash-1214 原始目录（视觉塔、aligner、`bias_vl`、图像边界向量） |
 | `ref` / `tokenizer_dir` | 官方 `inference/`、`encoding/` 源码目录与分词器目录（用于格式化提示词） |
 | `devices` | 默认 `0,1,...,15` |
@@ -225,11 +268,14 @@ python scripts/v41_visual/weight_coverage.py --model-dir "$MODEL_DIR" --source-d
 ```
 
 预期输出：`env_check.md` 中 python、pillow.import、torch、torch_npu、device.count（16）、device.alloc、cann、driver、pypto、simpler、
-ptoas.bin、pypto-lib、repo、ram、shm 均为 `verified`；`weight_coverage` 报告 `trunk_bias_vl` 为 40、
+ptoas.bin、pypto-lib、repo、ram、shm 均为 `verified`；`weight_coverage` 报告中 `source` 的 `trunk_bias_vl` 为 40、
 `vision_aligner_bounds` 通过、无 missing 模式；`unconsumed` 列出的张量族需人工确认（例如 Engram、indexer 系列）。
 `weight_coverage` 的 `a3.vision_side_status` 一行会明确说明 W8A8 检查点**是否已经包含**视觉侧张量：
 显示 "contains the vision-side tensors" 时无需 sidecar；显示 "lacks ... build the sidecar" 时按 1.0 节构建 sidecar，
 并把它配置为 `source_dir`。
+两个脚本同时识别 AscendV1 的 `quant_model_weights.safetensors.index.json` 与 Hugging Face 的 `model.safetensors.index.json`
+（AscendV1 的名字优先，与 A3 加载器一致）；`env_check.md` 中权重一行的 `model_quant_type` 应为 `W8A8_DYNAMIC`。
+指定权重目录时，`--strict` 要求 A3 目录包含量化索引、配置和上述量化类型。提供独立视觉源时，在该源检查主干的 40 个 `bias_vl`。
 
 通过判据：两个命令退出码为 0。失败处理：见第 3 节故障表第 10–12 行；权重缺失时 `weight_coverage` 会指出
 缺哪一族张量，先补齐权重再做后续步骤。
@@ -371,6 +417,9 @@ python scripts/v41_visual/compare_logits.py "$BF16_LOGITS" out/step6/three_red_c
 | 10 | `ValueError: @pl.jit: missing inferred tensor metadata for parameter 'xg_buf' of '_gate_panel_from_fp32__4'`（或其他 JIT 特化错误） | **栈版本偏差**：pypto/simpler 不是 `315c7572` / `dc6cb311` | 按 0.3 节重新构建固定版本栈；不要改模型代码 |
 | 11 | `import torch` 报 `libhccl.so: cannot open shared object file` 或直接段错误（退出码 139） | `LD_LIBRARY_PATH` 被覆盖丢失 CANN `lib64`；或把 `~/pyfix312` 加进了 Pod Python 的 `PYTHONPATH` | 用 `$HOME/pylib:$LD_LIBRARY_PATH` 追加而不是覆盖；Pod 上不要加 `pyfix312` |
 | 12 | 权重加载报共享内存不足 | `/dev/shm` 只有 64 MB | 扩容 `/dev/shm`（如 40 GB）后再跑 |
+| 13 | 服务启动报 `checkpoint must use Ascend W8A8_DYNAMIC quantization` | `config.json` 缺少 `quantization_config.quant_method = "ascend"`，或 `model_quant_type` 的取值不是 `W8A8_DYNAMIC`（msModelSlim 导出的 `config.json` 会移除 `quantization_config`） | 按 1.0.1 步骤 3 停止验收，核实量化产物并重新导出 |
+| 14 | 服务启动报 `unsupported Engram key/value basis contract` 或 `unsupported global rotation payload location` | `config.json` 缺少 `engram_rotation_config`，或描述文件中的 `optional.quarot.rotation_map.global_rotation` 不是 `optional/quarot.safetensors` | 停止验收，核实 Engram 实际旋转基底与矩阵位置，记录并交回所有者 |
+| 15 | `weight_coverage.py` 报 `no quant_model_weights.safetensors.index.json or model.safetensors.index.json and not exactly one safetensors shard` | `model_dir` 指向的目录不是 W8A8 检查点（两种索引文件名都没有） | 核对 `model_dir`；W8A8 目录应含 `quant_model_weights.safetensors.index.json` |
 
 ## 4. 结果标签说明
 

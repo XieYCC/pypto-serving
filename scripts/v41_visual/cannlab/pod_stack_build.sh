@@ -4,6 +4,7 @@
 # Launch detached (stdin closed so the ssh session returns):
 #   nohup setsid bash ~/v41-preval/pod_stack_build.sh > ~/v41-preval/logs/stack_build.log 2>&1 < /dev/null &
 set -u
+: "${V41_WORKSPACE:?set the shared workspace path}"
 H=$HOME/v41-preval
 SRC=$H/pypto-315c
 TGT=$H/pypto_runtime_315c
@@ -44,7 +45,7 @@ VENV=$HOME/pypto_build_venv
 source $VENV/bin/activate
 python -c "import scikit_build_core, nanobind" 2>/dev/null || python -m pip install -q -i $MIRROR "scikit-build-core>=0.10.0" "nanobind>=2.0.0,<3" "cmake>=3.20"
 [ -x $VENV/bin/ninja ] || python -m pip install -q --ignore-installed --only-binary :all: -i $MIRROR "ninja>=1.11.0"
-[ -x $VENV/bin/ninja ] || cp /mnt/workspace/pypto_serving_deploy/ninja_bin/ninja $VENV/bin/ninja 2>/dev/null
+[ -x $VENV/bin/ninja ] || cp "$V41_WORKSPACE/pypto_serving_deploy/ninja_bin/ninja" $VENV/bin/ninja 2>/dev/null
 export PATH=$VENV/bin:$PATH
 echo "ninja: $(ninja --version 2>&1)"
 export CMAKE_BUILD_PARALLEL_LEVEL=32

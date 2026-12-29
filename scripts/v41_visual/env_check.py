@@ -32,7 +32,7 @@ from _common import (  # noqa: E402
 
 REQUIRED_STRICT = [
     "python", "pillow.import", "torch", "torch_npu", "device.count", "device.alloc", "cann", "driver", "pypto",
-    "simpler", "ptoas", "pypto-lib", "repo", "ram", "shm",
+    "simpler", "ptoas", "pypto-lib", "repo", "ram", "shm", "weights.a3", "weights.source",
 ]
 PIP_PACKAGES = ("torch", "torch_npu", "numpy", "pillow", "safetensors", "transformers", "msgspec", "pytest",
                 "ruff", "pypto", "simpler", "ptoas")
@@ -193,21 +193,33 @@ def _network():
 def _index_counts(directory):
     """Count tensor families in a safetensors index without opening shards."""
     directory = Path(directory)
-    index = directory / "model.safetensors.index.json"
+    index = next((directory / name for name in (
+        "quant_model_weights.safetensors.index.json", "model.safetensors.index.json"
+    ) if (directory / name).is_file()), None)
     if not directory.is_dir():
         return {"exists": False}
-    if not index.is_file():
+    if index is None:
         shards = sorted(directory.glob("*.safetensors"))
         return {"exists": True, "index": False, "single_or_shards": len(shards),
                 "config_json": (directory / "config.json").is_file()}
     try:
         weight_map = json.loads(index.read_text(encoding="utf-8"))["weight_map"]
-    except (OSError, ValueError, KeyError) as exc:
-        return {"exists": True, "index": True, "error": str(exc)}
+        if not isinstance(weight_map, dict) or not weight_map:
+            raise ValueError("missing or empty weight map")
+        description = directory / "quant_model_description.json"
+        model_quant_type = None
+        if description.is_file():
+            metadata = json.loads(description.read_text(encoding="utf-8"))
+            if not isinstance(metadata, dict):
+                raise ValueError("invalid quantization description")
+            model_quant_type = metadata.get("model_quant_type")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return {"exists": True, "index": True, "index_name": index.name, "error": str(exc)}
     trunk_vl = sorted(int(k.split(".")[1]) for k in weight_map
                       if k.startswith("layers.") and k.endswith(".ffn.gate.bias_vl"))
     return {
-        "exists": True, "index": True, "tensors": len(weight_map),
+        "exists": True, "index": True, "index_name": index.name, "tensors": len(weight_map),
+        "model_quant_type": model_quant_type,
         "config_json": (directory / "config.json").is_file(),
         "trunk_bias_vl_layers": trunk_vl,
         "trunk_bias_vl_count": len(trunk_vl),
@@ -310,7 +322,11 @@ def main():
     if opts.model_dir:
         model = _index_counts(opts.model_dir)
         facts["model_dir"] = {"path": opts.model_dir, **model}
-        checks.append(check("weights.a3", bool(model.get("index")) and model.get("trunk_bias_vl_count") == 40,
+        # With a separate visual source, bias_vl is checked there.
+        a3_ok = (model.get("index_name") == "quant_model_weights.safetensors.index.json"
+                 and model.get("model_quant_type") == "W8A8_DYNAMIC" and model.get("config_json")
+                 and (bool(opts.source_dir) or model.get("trunk_bias_vl_count") == 40))
+        checks.append(check("weights.a3", a3_ok,
                             f"{opts.model_dir}: {json.dumps(model, default=str)[:600]}"))
     if opts.source_dir:
         source = _index_counts(opts.source_dir)
