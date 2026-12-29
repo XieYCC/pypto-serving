@@ -816,11 +816,11 @@ class A3ModelRunner:
             if "prefill" in self.phases:
                 for slot in range(len(self._prefill_host_slots)):
                     bindings = self._build_phase_bindings("prefill", self._prefill_host_slots[slot])
-                    self._prefill_bound_args.append(_bind_program_args(self.programs["prefill"], bindings))
+                    self._prefill_bound_args.append(self._bind_phase_args("prefill", bindings))
                     if self._prefill_device_logits is not None:
                         dev_bindings = dict(bindings, logits=self._prefill_device_logits)
                         self._prefill_device_logits_bound_args.append(
-                            _bind_program_args(self.programs["prefill"], dev_bindings)
+                            self._bind_phase_args("prefill", dev_bindings)
                         )
                     if self.device_engram_forward:
                         self._engram_device_bound_args["prefill"].append(
@@ -845,11 +845,11 @@ class A3ModelRunner:
                                 },
                             )
                         )
-                    self._decode_bound_args.append(_bind_program_args(self.programs["decode"], bindings))
+                    self._decode_bound_args.append(self._bind_phase_args("decode", bindings))
                     if slot < len(self._decode_device_logits_slots):
                         dev_bindings = dict(bindings, logits=self._decode_device_logits_slots[slot])
                         self._decode_device_logits_bound_args.append(
-                            _bind_program_args(self.programs["decode"], dev_bindings)
+                            self._bind_phase_args("decode", dev_bindings)
                         )
                     if self.device_engram_forward:
                         self._engram_device_bound_args["decode"].append(
@@ -1355,6 +1355,16 @@ class A3ModelRunner:
         bindings.update(self._fused_device_args)
         bindings.update(host_slot)
         return bindings
+
+    def _bind_phase_args(self, phase: str, bindings: dict[str, object]) -> tuple[object, ...]:
+        """Order L3 arguments and bind shared HOST arrays in rank order."""
+        from pypto_serving.model.common.runner.l3_dispatch import _bind_l3_array_args
+
+        spec = self.programs[phase]
+        args = _bind_program_args(spec, bindings)
+        # The per-phase host slots own the backing tensors for the worker lifetime.
+        bound, _ = _bind_l3_array_args(self.worker, spec.compiled, args)
+        return bound
 
     def _build_phase_bindings(self, phase: str, host_slot: dict[str, torch.Tensor]) -> dict[str, object]:
         from pypto.runtime import StackedDeviceTensor

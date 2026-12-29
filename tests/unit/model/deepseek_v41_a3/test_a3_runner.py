@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+from unittest.mock import patch
+
 import pytest
 import torch
 
@@ -19,6 +22,7 @@ from pypto_serving.model.deepseek_v41_a3.engram import HostEngram, _EngramShardS
 from pypto_serving.model.deepseek_v41_a3.lib_loader import resolve_w8a8_dir
 from pypto_serving.model.deepseek_v41_a3.npu_executor import DeepSeekV41A3PyptoExecutor
 from pypto_serving.model.deepseek_v41_a3.npu_runner import (
+    A3ModelRunner,
     _compressed_slots,
     _prefill_window_indices,
     _select_decode_capacity,
@@ -35,6 +39,35 @@ from pypto_serving.model.deepseek_v41_a3.weights import (
     projection_int8_nz_shape,
 )
 from pypto_serving.model.serving_config import ServingOptions, select_model
+
+
+@pytest.mark.parametrize("phase", ["prefill", "decode"])
+@pytest.mark.parametrize("device_logits", [False, True])
+def test_bind_phase_args_keeps_rank_order_and_logits(phase, device_logits):
+    runner = A3ModelRunner.__new__(A3ModelRunner)
+    runner.worker = SimpleNamespace(_w=object())
+    infos = [SimpleNamespace(name="engram_lookup__ssa_v0", array_extent=2), SimpleNamespace(name="logits")]
+    compiled = SimpleNamespace(_get_metadata=lambda: (infos, None, None))
+    runner.programs = {phase: SimpleNamespace(compiled=compiled, param_names=("engram_lookup", "logits"))}
+    lookup = torch.arange(12).reshape(2, 2, 3).share_memory_()
+    logits = object() if device_logits else torch.zeros(2, 4).share_memory_()
+    handles = [object(), object()]
+
+    def bind_host_tensors(worker, tensors):
+        assert worker is runner.worker._w
+        assert [row.data_ptr() for row in tensors["shards"]] == [row.data_ptr() for row in lookup]
+        return {"shards": handles}
+
+    runtime = SimpleNamespace(DeviceTensor=type("DeviceTensor", (), {}), StackedDeviceTensor=object)
+    with patch.dict("sys.modules", {
+        "pypto.runtime": runtime,
+        "pypto.runtime.distributed_runner": SimpleNamespace(bind_host_tensors=bind_host_tensors),
+    }):
+        bound = runner._bind_phase_args(phase, {"logits": logits, "engram_lookup": lookup})
+        assert bound[0] == tuple(handles)
+        assert bound[1] is logits
+        resident = object()
+        assert runner._bind_phase_args(phase, {"logits": logits, "engram_lookup": resident})[0] is resident
 
 
 def _v41_checkpoint_meta() -> dict:
