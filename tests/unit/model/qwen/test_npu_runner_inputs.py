@@ -366,7 +366,7 @@ def test_decode_topk_selects_from_device_resident_logits(
     monkeypatch.setattr(
         runner,
         "_run_l3",
-        lambda callable_spec, *args: dispatches.append((callable_spec, args)),
+        lambda callable_spec, *args, **_kwargs: dispatches.append((callable_spec, args)),
     )
 
     batch = DecodeBatch(
@@ -425,7 +425,7 @@ def test_prepared_decode_overlaps_run_without_overwriting_inputs(monkeypatch, ke
     running, finish = threading.Event(), threading.Event()
     observed = []
 
-    def dispatch(_callable, *args):
+    def dispatch(_callable, *args, **_kwargs):
         observed.append(args[22].clone())
         running.set()
         assert finish.wait(timeout=5)
@@ -462,7 +462,9 @@ def test_prepared_decode_overlaps_run_without_overwriting_inputs(monkeypatch, ke
     assert not thread.is_alive() and not errors
     # The producer's committed token is only supplied after early preparation.
     second.token_ids.fill_(11)
-    monkeypatch.setattr(runner, "_run_l3", lambda _callable, *args: observed.append(args[22].clone()))
+    monkeypatch.setattr(
+        runner, "_run_l3", lambda _callable, *args, **_kwargs: observed.append(args[22].clone())
+    )
     runner.run_prepared_decode(model, second, future)
     assert observed[1][:, 0].tolist() == [11] * kernel_batch
     assert observed[1][:, 1:].count_nonzero() == 0
@@ -531,7 +533,9 @@ def test_prepared_decode_rejects_row_reorder_and_rebuilds_slot_cache(monkeypatch
         runner.run_prepared_decode(model, batch, plan)
     plan = runner.prepare_decode(model, batch, buffer_slot=1)
     dispatches = []
-    monkeypatch.setattr(runner, "_run_l3", lambda _callable, *args: dispatches.append(args))
+    monkeypatch.setattr(
+        runner, "_run_l3", lambda _callable, *args, **_kwargs: dispatches.append(args)
+    )
     runner.run_prepared_decode(model, batch, plan)
     assert dispatches[0][7].reshape(2, -1).tolist() == [[1, -1], [0, -1]]
     assert dispatches[0][8].tolist() == [65, 0]
@@ -544,7 +548,7 @@ def test_failed_dispatch_consumes_ticket_and_allows_next_slot_use(monkeypatch):
     batch = _decode_batch()
     plan = runner.prepare_decode(model, batch, buffer_slot=0)
 
-    def fail(*_args):
+    def fail(*_args, **_kwargs):
         raise RuntimeError("device failure")
 
     monkeypatch.setattr(runner, "_run_l3", fail)
@@ -553,7 +557,7 @@ def test_failed_dispatch_consumes_ticket_and_allows_next_slot_use(monkeypatch):
     with pytest.raises(ValueError, match="stale"):
         runner.run_prepared_decode(model, batch, plan)
     next_plan = runner.prepare_decode(model, batch, buffer_slot=0)
-    monkeypatch.setattr(runner, "_run_l3", lambda *_args: None)
+    monkeypatch.setattr(runner, "_run_l3", lambda *_args, **_kwargs: None)
     runner.run_prepared_decode(model, batch, next_plan)
 
 
@@ -613,7 +617,7 @@ def _feedback_runner(monkeypatch, kernel_batch=1, *, kernel_signature=None):
             self.args[25].copy_(self.args[23])
             self.done = True
 
-    def submit(_callable, *args):
+    def submit(_callable, *args, **_kwargs):
         if kernel_signature:
             by_name = dict(zip(_callable.param_names, args, strict=True))
             args = tuple(by_name[name] for name in legacy_names)
@@ -897,7 +901,7 @@ def test_full_batch_dynamic_transition_restarts_from_host_token(monkeypatch, cha
     second.token_ids_from_predecessor = False
     events[0].set()
 
-    def run_sync(_callable, *args):
+    def run_sync(_callable, *args, **_kwargs):
         assert calls[0].done
         args[23][:, :1].copy_(args[22][:, :1] + 1)
         args[25].copy_(args[23])
@@ -946,7 +950,7 @@ def test_uncertain_submission_keeps_metadata_frozen_and_closes_worker_before_kv(
     first = batch(1, 7)
     prepared = runner.prepare_decode(model, first, buffer_slot=0)
 
-    def fail(*args):
+    def fail(*args, **_kwargs):
         raise RuntimeError("uncertain submission")
 
     monkeypatch.setattr(runner, "_submit_l3", fail)
@@ -1158,7 +1162,7 @@ def test_feedback_submit_failure_retains_versions_until_worker_retirement(monkey
     closed = []
     runner._l3_worker = SimpleNamespace(close=lambda: closed.append("worker"))
 
-    def publish_then_fail(*args):
+    def publish_then_fail(*args, **_kwargs):
         raise RuntimeError("submit failed after publication")
 
     monkeypatch.setattr(runner, "_submit_l3", publish_then_fail)
@@ -1222,3 +1226,207 @@ def test_qwen_kernel_signature_binds_every_slot(kernel_signature, phase, variant
     else:
         args = runner._decode_kernel_args()
     assert args == tuple(values[name] for name in spec.param_names)
+
+
+class _CountingCompiled:
+    """Compiled-program fake that counts ``_get_metadata`` lookups."""
+
+    def __init__(self, metadata_len: int) -> None:
+        self.metadata_len = metadata_len
+        self.metadata_calls = 0
+
+    def _get_metadata(self):
+        self.metadata_calls += 1
+        return (
+            [
+                SimpleNamespace(name=f"arg{index}", array_extent=None)
+                for index in range(self.metadata_len)
+            ],
+            [],
+            [],
+        )
+
+
+class _CountingHandle:
+    def result(self) -> None:
+        return None
+
+
+class _CountingWorker:
+    """Minimal L3 worker fake that records run/submit and tensor allocations."""
+
+    def __init__(self) -> None:
+        self._w = object()
+        self.alloc_calls = 0
+        self.run_calls = []
+        self.submit_calls = []
+
+    def alloc_tensor(self, shape, dtype, init=None):
+        self.alloc_calls += 1
+        return object()
+
+    def free_tensor(self, tensor) -> None:
+        return None
+
+    def run(self, compiled, *args, **kwargs) -> None:
+        self.run_calls.append((compiled, args, kwargs))
+
+    def submit(self, compiled, *args, **kwargs):
+        handle = _CountingHandle()
+        self.submit_calls.append((compiled, args, kwargs, handle))
+        return handle
+
+
+def test_decode_kernel_args_cache_invalidates_on_scratch_kv_and_kernel_changes(monkeypatch):
+    model = _model(max_batch_size=1)
+    compiled = _compiled_kernels(model)
+    compiled.token_feedback = True
+    compiled.decode = _L3Callable(
+        compiled=object(), name="decode", param_names=_QWEN_DECODE + ("host_ids",)
+    )
+    runner = ModelRunner(compiled=compiled)
+    runner._kv_caches[model.config.model_id] = SimpleNamespace(
+        key_pages=object(), value_pages=object()
+    )
+    runner._decode_logits_dev_tensor = object()
+    runner._decode_next_hidden_dev_tensor = object()
+    slot = runner._decode_slots[0]
+    slot.device_logits = object()
+    slot.device_hidden = object()
+
+    builds = []
+    original_build = slot.task_args.build
+
+    def counting_build():
+        builds.append(1)
+        return original_build()
+
+    monkeypatch.setattr(slot.task_args, "build", counting_build)
+
+    host = runner._decode_kernel_args(device_sampling=False, task_args=slot.task_args)
+    assert runner._decode_kernel_args(device_sampling=False, task_args=slot.task_args) is host
+    assert len(builds) == 1
+
+    names = compiled.decode.param_names
+    sampled = runner._decode_kernel_args(device_sampling=True, task_args=slot.task_args)
+    assert sampled is not host
+    assert len(builds) == 2
+    assert sampled[names.index("out")] is slot.device_logits
+    assert sampled[names.index("next_hidden")] is slot.device_hidden
+    assert runner._decode_kernel_args(device_sampling=True, task_args=slot.task_args) is sampled
+
+    new_logits = object()
+    slot.device_logits = new_logits
+    rebuilt = runner._decode_kernel_args(device_sampling=True, task_args=slot.task_args)
+    assert rebuilt is not sampled
+    assert rebuilt[names.index("out")] is new_logits
+    assert len(builds) == 3
+
+    new_cache = SimpleNamespace(key_pages=object(), value_pages=object())
+    runner._kv_caches[model.config.model_id] = new_cache
+    after_kv = runner._decode_kernel_args(device_sampling=True, task_args=slot.task_args)
+    assert after_kv is not rebuilt
+    assert after_kv[names.index("k_cache")] is new_cache.key_pages
+    assert after_kv[names.index("v_cache")] is new_cache.value_pages
+
+    compiled.decode = _L3Callable(compiled=object(), name="decode", param_names=names)
+    after_kernel = runner._decode_kernel_args(device_sampling=True, task_args=slot.task_args)
+    assert after_kernel is not after_kv
+    assert len(builds) == 5
+
+
+def test_run_prepared_decode_reuses_resolved_args_until_decode_args_rebuild():
+    model = _model(max_batch_size=1)
+    compiled = _compiled_kernels(model)
+    compiled_obj = _CountingCompiled(len(_QWEN_DECODE))
+    compiled.decode = _L3Callable(
+        compiled=compiled_obj, name="decode", param_names=_QWEN_DECODE
+    )
+    runner = ModelRunner(compiled=compiled)
+    runner._kv_caches[model.config.model_id] = SimpleNamespace(
+        key_pages=object(), value_pages=object()
+    )
+    worker = _CountingWorker()
+    runner._l3_worker = worker
+    batch = _decode_batch()
+
+    runner.run_prepared_decode(model, batch, runner.prepare_decode(model, batch, buffer_slot=0))
+    runner.run_prepared_decode(model, batch, runner.prepare_decode(model, batch, buffer_slot=0))
+
+    assert len(worker.run_calls) == 2
+    assert compiled_obj.metadata_calls == 1
+    assert worker.alloc_calls == len(compiled.decode_weights) + 5
+    first_args = worker.run_calls[0][1]
+    second_args = worker.run_calls[1][1]
+    assert all(a is b for a, b in zip(first_args, second_args, strict=True))
+
+    new_cache = SimpleNamespace(key_pages=object(), value_pages=object())
+    runner._kv_caches[model.config.model_id] = new_cache
+    runner.run_prepared_decode(model, batch, runner.prepare_decode(model, batch, buffer_slot=0))
+
+    assert compiled_obj.metadata_calls == 2
+    assert worker.alloc_calls == len(compiled.decode_weights) + 5
+    names = compiled.decode.param_names
+    third_args = worker.run_calls[2][1]
+    assert third_args[names.index("k_cache")] is new_cache.key_pages
+    assert third_args[names.index("v_cache")] is new_cache.value_pages
+
+
+def test_feedback_dispatch_binds_dynamic_token_versions_through_resolved_cache():
+    from pypto_serving.model.qwen.feedback import TokenVersion
+
+    model = _model(max_batch_size=1)
+    compiled = _compiled_kernels(model)
+    compiled.token_feedback = True
+    compiled.decode = _L3Callable(
+        compiled=_CountingCompiled(len(_QWEN_DECODE) + 1),
+        name="decode",
+        param_names=_QWEN_DECODE + ("host_ids",),
+    )
+    runner = ModelRunner(compiled=compiled)
+    runner._kv_caches[model.config.model_id] = SimpleNamespace(
+        key_pages=object(), value_pages=object()
+    )
+    runner._decode_logits_dev_tensor = object()
+    runner._decode_next_hidden_dev_tensor = object()
+    for slot in runner._decode_slots:
+        slot.device_logits = object()
+        slot.device_hidden = object()
+    runner._feedback.versions = [
+        TokenVersion(torch.full((1, 8), -100, dtype=torch.int32).share_memory_())
+        for _ in range(3)
+    ]
+    worker = _CountingWorker()
+    runner._l3_worker = worker
+    registrations = (SimpleNamespace(allow_token_feedback=True),)
+
+    def make_batch(length, token):
+        batch = _decode_batch(token=token, length=length)
+        batch.prepared_step_id = length
+        batch.token_ids_from_predecessor = token == 999
+        batch.allow_device_greedy_sampling = True
+        batch.request_generations = registrations
+        batch.sampling_params = [SamplingParams(temperature=0.0, top_p=1.0)]
+        return batch
+
+    names = compiled.decode.param_names
+    first = make_batch(1, 7)
+    p1 = runner.dispatch_prepared_decode(model, first, runner.prepare_decode(model, first, buffer_slot=0))
+    allocations = worker.alloc_calls
+    second = make_batch(2, 999)
+    p2 = runner.dispatch_prepared_decode(model, second, runner.prepare_decode(model, second, buffer_slot=1))
+
+    assert len(worker.submit_calls) == 2
+    assert worker.alloc_calls == allocations
+    first_args = worker.submit_calls[0][1]
+    second_args = worker.submit_calls[1][1]
+    assert first_args[names.index("sampled_ids_in")] is runner._decode_slots[0].task_args.tensors["token_ids"]
+    assert first_args[names.index("sampled_ids")] is p1.output.tensor
+    assert second_args[names.index("sampled_ids_in")] is p1.output.tensor
+    assert second_args[names.index("sampled_ids")] is p2.output.tensor
+    assert p2.source is p1.output
+
+    runner.reclaim_prepared_decode(p1)
+    runner.reclaim_prepared_decode(p2)
+    runner._drain_feedback()
+    assert all(version.references == 0 for version in runner._feedback.versions)

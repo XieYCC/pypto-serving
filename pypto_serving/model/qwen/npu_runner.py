@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple
 
@@ -115,6 +116,25 @@ class _DecodeKernelInputs:
     logits: torch.Tensor
 
 
+@dataclass(frozen=True)
+class _DecodeArgLayout:
+    """Cached decode-kernel parameter order and hot-path argument indices."""
+
+    key: tuple[Any, ...]
+    names: tuple[str, ...]
+    out_index: int
+    sampled_ids_in_index: int
+    sampled_ids_index: int
+
+
+@dataclass(frozen=True)
+class _DecodeArgCache:
+    """Cached decode-kernel argument tuple for one slot and sampling mode."""
+
+    key: tuple[Any, ...]
+    args: tuple[Any, ...]
+
+
 @dataclass
 class _DecodeSlot:
     task_args: TaskArgs
@@ -122,6 +142,8 @@ class _DecodeSlot:
     generation: int = 0
     device_logits: DeviceTensor | None = None
     device_hidden: DeviceTensor | None = None
+    arg_cache: dict[bool, _DecodeArgCache] = field(default_factory=dict)
+    arg_layout: _DecodeArgLayout | None = None
 
 
 class _DecodeSnapshot(NamedTuple):
@@ -200,6 +222,10 @@ class Qwen314BModelRunner(L3DispatchMixin, ModelRunner):
         self._prefill_task_args: TaskArgs | None = None
         self._decode_task_args: TaskArgs | None = None
         self._topk_select_task_args: TaskArgs | None = None
+        # Monotonic token identifying the current resolved decode argument
+        # tuples; bumped on every rebuild so the dispatch cache never aliases
+        # an older tuple.
+        self._decode_arg_generation = 0
         if compiled is not None:
             self._share_static_kernel_tensors()
             self._static_args = self._build_static_kernel_args()
@@ -238,6 +264,8 @@ class Qwen314BModelRunner(L3DispatchMixin, ModelRunner):
             prefill_tensors["chunk_offsets"].numpy(),
         )
         self._prefill_slot_mapping_array = prefill_tensors["slot_mapping"].numpy()
+        self._l3_resolved_args.clear()
+        self._decode_arg_generation += 1
 
     @property
     def _decode_block_table_row_pages(self) -> list[list[int] | None]:
@@ -873,16 +901,23 @@ class Qwen314BModelRunner(L3DispatchMixin, ModelRunner):
             self._drain_feedback()
             self._bind_decode_tokens(model, batch, slot.task_args, prepared.inputs.actual_batch)
         args = list(self._decode_kernel_args(device_sampling=True, task_args=slot.task_args))
-        names = callable_param_names(self._compiled.decode) or kernel_param_names(slot.task_args)
+        layout = self._decode_slot_layout(slot)
         with self._feedback.condition:
             self._raise_feedback_error()
             source = predecessor.output if predecessor is not None else None
             output = self._feedback.reserve(source)
         if source is not None:
-            args[names.index("sampled_ids_in")] = source.tensor
-        args[names.index("sampled_ids")] = output.tensor
+            args[layout.sampled_ids_in_index] = source.tensor
+        args[layout.sampled_ids_index] = output.tensor
+        cache_key = (
+            "decode",
+            prepared.buffer_slot,
+            self._decode_arg_generation,
+            None if source is None else id(source.tensor),
+            id(output.tensor),
+        )
         try:
-            dispatch = self._submit_l3(self._compiled.decode, *args)
+            dispatch = self._submit_l3(self._compiled.decode, *args, cache_key=cache_key)
         except BaseException as exc:
             # submit may have published work before raising. Keep buffers retained for close.
             with self._feedback.condition:
@@ -944,11 +979,12 @@ class Qwen314BModelRunner(L3DispatchMixin, ModelRunner):
             batch.allow_device_greedy_sampling or batch.allow_device_topk_sampling
         )
         kernel_args = self._decode_kernel_args(device_sampling=device_sampling, task_args=task_args)
-        names = callable_param_names(compiled.decode) or kernel_param_names(task_args)
-        selector_logits = kernel_args[names.index("out")]
+        layout = self._decode_slot_layout(slot)
+        selector_logits = kernel_args[layout.out_index]
         self._run_l3(
             compiled.decode,
             *kernel_args,
+            cache_key=("decode", prepared.buffer_slot, self._decode_arg_generation, device_sampling),
         )
         for batch_idx, alloc in enumerate(batch.kv_allocations):
             alloc.tokens_used = max(alloc.tokens_used, int(batch.seq_lens[batch_idx].item()))
@@ -1086,6 +1122,50 @@ class Qwen314BModelRunner(L3DispatchMixin, ModelRunner):
         program = getattr(self._compiled, "prefill", None)
         return align_positional_args(program, kernel_param_names(task_args), args)
 
+    def _decode_callable_key(self) -> tuple[Any, ...]:
+        """Identity of the compiled decode kernel and its parameter names."""
+        decode = getattr(self._compiled, "decode", None)
+        param_names = getattr(decode, "param_names", ())
+        if isinstance(param_names, Iterable):
+            param_names = tuple(param_names)
+        else:
+            param_names = ()
+        return (id(decode), id(getattr(decode, "compiled", None)), param_names)
+
+    def _decode_slot_layout(self, slot: _DecodeSlot) -> _DecodeArgLayout:
+        """Return the cached decode parameter layout, rebuilding if the kernel changed."""
+        key = self._decode_callable_key()
+        layout = slot.arg_layout
+        if layout is not None and layout.key == key:
+            return layout
+        decode = getattr(self._compiled, "decode", None)
+        names = callable_param_names(decode) or kernel_param_names(slot.task_args)
+        layout = _DecodeArgLayout(
+            key=key,
+            names=names,
+            out_index=names.index("out"),
+            sampled_ids_in_index=names.index("sampled_ids_in"),
+            sampled_ids_index=names.index("sampled_ids"),
+        )
+        slot.arg_layout = layout
+        return layout
+
+    def _decode_arg_cache_key(self, slot: _DecodeSlot, device_sampling: bool) -> tuple[Any, ...]:
+        """Identity of every buffer and kernel a decode argument tuple points at."""
+        layout = self._decode_slot_layout(slot)
+        kv_cache = next(iter(self._kv_caches.values()), None)
+        return (
+            layout.key,
+            bool(device_sampling),
+            id(self._decode_logits_dev_tensor),
+            id(self._decode_next_hidden_dev_tensor),
+            id(slot.device_logits),
+            id(slot.device_hidden),
+            id(kv_cache),
+            None if kv_cache is None else id(kv_cache.key_pages),
+            None if kv_cache is None else id(kv_cache.value_pages),
+        )
+
     def _decode_kernel_args(
         self, *, device_sampling: bool = False, task_args: TaskArgs | None = None,
     ) -> tuple[Any, ...]:
@@ -1094,20 +1174,37 @@ class Qwen314BModelRunner(L3DispatchMixin, ModelRunner):
         Buffers and weights come from the decode TaskArgs (``build()``). Under
         device sampling, ``logits`` and ``next_hidden`` swap from the host slots
         to worker-resident device scratch (spliced in), so full-vocabulary
-        logits are never staged/copied-back per step.
+        logits are never staged/copied-back per step. The tuple is cached per
+        slot and sampling mode and rebuilt when the slot's buffers, device
+        scratch, KV cache, or compiled decode kernel change.
         """
         task_args = self._decode_task_args if task_args is None else task_args
+        slot = next(slot for slot in self._decode_slots if slot.task_args is task_args)
+        if device_sampling:
+            # Resolve the lazy scratch first so a first-call allocation is part
+            # of the cache key.
+            self._decode_logits_device_arg()
+            self._decode_next_hidden_device_arg()
+        key = self._decode_arg_cache_key(slot, device_sampling)
+        cached = slot.arg_cache.get(device_sampling)
+        if cached is not None and cached.key == key:
+            return cached.args
         args = list(task_args.build())
         if device_sampling:
-            args[task_args.names.index("logits")] = self._decode_logits_device_arg()
-            args[task_args.names.index("next_hidden")] = self._decode_next_hidden_device_arg()
-            if self.supports_async_decode_reclaim:
-                slot = next(slot for slot in self._decode_slots if slot.task_args is task_args)
-                if slot.device_logits is not None:
-                    args[task_args.names.index("logits")] = slot.device_logits
-                    args[task_args.names.index("next_hidden")] = slot.device_hidden
+            logits_index = task_args.names.index("logits")
+            next_hidden_index = task_args.names.index("next_hidden")
+            if self.supports_async_decode_reclaim and slot.device_logits is not None:
+                args[logits_index] = slot.device_logits
+                args[next_hidden_index] = slot.device_hidden
+            else:
+                args[logits_index] = self._decode_logits_device_arg()
+                args[next_hidden_index] = self._decode_next_hidden_device_arg()
         program = getattr(self._compiled, "decode", None)
-        return align_positional_args(program, kernel_param_names(task_args), args)
+        aligned = align_positional_args(program, kernel_param_names(task_args), args)
+        slot.arg_cache[device_sampling] = _DecodeArgCache(key, aligned)
+        self._decode_arg_generation += 1
+        self._l3_resolved_args.clear()
+        return aligned
 
     def _shared_l3_worker(self) -> Any:
         """Return the worker shared by the generation prefill/decode path."""

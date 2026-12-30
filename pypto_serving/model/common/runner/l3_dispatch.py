@@ -35,6 +35,7 @@ the values straight from ``RuntimeConfig``.
 from __future__ import annotations
 
 import threading
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -46,6 +47,10 @@ from pypto_serving.tools.profile import profile_span
 from .buffer_set import resolve_l3_arg
 
 __all__ = ["L3DispatchMixin", "PendingL3Dispatch"]
+
+# Bound the optional resolved-argument cache so a caller that keys per-request
+# state (e.g. feedback token versions) cannot grow it without limit.
+_RESOLVED_ARGS_CACHE_MAX = 64
 
 
 def _bind_l3_array_args(
@@ -144,6 +149,7 @@ class L3DispatchMixin:
     # Attributes provisioned by ``_init_l3_dispatch`` (declared for type checkers).
     _l3_worker: Any | None
     _l3_static_tensors: dict[tuple, Any]
+    _l3_resolved_args: OrderedDict[Any, tuple[tuple[Any, ...], tuple[Any, ...]]]
     _l3_stacked: bool
     _l3_run_config: Any | None
 
@@ -151,6 +157,7 @@ class L3DispatchMixin:
         """Initialize the shared dispatch state. Call from the runner ``__init__``."""
         self._l3_worker = None
         self._l3_static_tensors: dict[tuple, Any] = {}
+        self._l3_resolved_args = OrderedDict()
         self._l3_stacked = stacked
         self._l3_run_config = None
 
@@ -184,7 +191,59 @@ class L3DispatchMixin:
         """Return the persistent ``DistributedWorker`` (runner-specific fork logic)."""
         raise NotImplementedError
 
-    def _run_l3(self, callable_spec: Any, *args: Any, config: Any = None) -> None:
+    def _resolve_l3_dispatch_args(
+        self,
+        worker: Any,
+        callable_spec: Any,
+        args: tuple[Any, ...],
+        uploaded: list[Any],
+        *,
+        cache_key: Any = None,
+    ) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
+        """Resolve dispatch args, reusing a cached tuple when ``cache_key`` hits.
+
+        ``cache_key`` identifies a dispatch whose argument identities are stable
+        across calls (e.g. one decode slot); the caller must change or drop the
+        key when any referenced buffer is reallocated. Entries are only stored
+        when no per-dispatch transient upload was created, because transients
+        are freed after (or by) the dispatch.
+        """
+        key = None
+        if cache_key is not None:
+            key = (cache_key, id(worker), id(callable_spec), id(callable_spec.compiled))
+            cached = self._l3_resolved_args.get(key)
+            if cached is not None:
+                self._l3_resolved_args.move_to_end(key)
+                return cached
+        l3_args = tuple(callable_spec.dispatch_args) + tuple(
+            resolve_l3_arg(
+                worker,
+                arg,
+                self._l3_static_tensors,
+                uploaded=uploaded,
+                cache_keys=None,
+                stacked=self._l3_stacked,
+            )
+            for arg in args
+        )
+        l3_args, host_keepalive = _bind_l3_array_args(
+            worker,
+            callable_spec.compiled,
+            l3_args,
+        )
+        if key is not None and not uploaded:
+            self._l3_resolved_args[key] = (l3_args, host_keepalive)
+            while len(self._l3_resolved_args) > _RESOLVED_ARGS_CACHE_MAX:
+                self._l3_resolved_args.popitem(last=False)
+        return l3_args, host_keepalive
+
+    def _run_l3(
+        self,
+        callable_spec: Any,
+        *args: Any,
+        config: Any = None,
+        cache_key: Any = None,
+    ) -> None:
         """Dispatch one L3 program: resolve args, run, free per-dispatch uploads.
 
         ``callable_spec`` is an :class:`~pypto_serving.model.common.compiler.l3_callable.L3Callable`
@@ -192,7 +251,8 @@ class L3DispatchMixin:
         optional ``dispatch_args`` prefix).  ``config`` overrides the runner's
         default ``RunConfig`` for this dispatch alone -- a runner that hosts
         programs with different ring requirements passes each program's config
-        here instead of resizing process-wide state.
+        here instead of resizing process-wide state. ``cache_key`` opts into
+        the resolved-argument cache (see :meth:`_resolve_l3_dispatch_args`).
         """
         span_args: dict[str, Any] = {"aicpu_thread_num": callable_spec.aicpu_thread_num}
         if callable_spec.block_dim is not None:
@@ -202,21 +262,12 @@ class L3DispatchMixin:
             worker = self._shared_l3_worker()
             uploaded: list[Any] = []
             try:
-                l3_args = tuple(callable_spec.dispatch_args) + tuple(
-                    resolve_l3_arg(
-                        worker,
-                        arg,
-                        self._l3_static_tensors,
-                        uploaded=uploaded,
-                        cache_keys=None,
-                        stacked=self._l3_stacked,
-                    )
-                    for arg in args
-                )
-                l3_args, _host_keepalive = _bind_l3_array_args(
+                l3_args, _host_keepalive = self._resolve_l3_dispatch_args(
                     worker,
-                    callable_spec.compiled,
-                    l3_args,
+                    callable_spec,
+                    args,
+                    uploaded,
+                    cache_key=cache_key,
                 )
                 with profile_span(
                     f"{callable_spec.name}.worker_run",
@@ -236,12 +287,14 @@ class L3DispatchMixin:
         callable_spec: Any,
         *args: Any,
         config: Any = None,
+        cache_key: Any = None,
     ) -> PendingL3Dispatch:
         """Submit one L3 program and transfer argument ownership to its handle.
 
         The async counterpart of ``_run_l3``: resolve the args the same way, but
         hand the per-dispatch uploads to the pending handle so they are freed
-        only after ``wait()`` reclaims the outputs.
+        only after ``wait()`` reclaims the outputs. ``cache_key`` opts into the
+        resolved-argument cache (see :meth:`_resolve_l3_dispatch_args`).
         """
         span_args: dict[str, Any] = {"aicpu_thread_num": callable_spec.aicpu_thread_num}
         if callable_spec.block_dim is not None:
@@ -250,21 +303,12 @@ class L3DispatchMixin:
         worker = self._shared_l3_worker()
         uploaded: list[Any] = []
         try:
-            l3_args = tuple(callable_spec.dispatch_args) + tuple(
-                resolve_l3_arg(
-                    worker,
-                    arg,
-                    self._l3_static_tensors,
-                    uploaded=uploaded,
-                    cache_keys=None,
-                    stacked=self._l3_stacked,
-                )
-                for arg in args
-            )
-            l3_args, host_keepalive = _bind_l3_array_args(
+            l3_args, host_keepalive = self._resolve_l3_dispatch_args(
                 worker,
-                callable_spec.compiled,
-                l3_args,
+                callable_spec,
+                args,
+                uploaded,
+                cache_key=cache_key,
             )
             with profile_span(
                 f"{callable_spec.name}.worker_submit",
@@ -288,5 +332,6 @@ class L3DispatchMixin:
         )
 
     def _reset_l3_dispatch(self) -> None:
-        """Drop the static-upload cache (call on worker reset / teardown)."""
+        """Drop the static-upload and resolved-args caches (worker reset / teardown)."""
         self._l3_static_tensors.clear()
+        self._l3_resolved_args.clear()
