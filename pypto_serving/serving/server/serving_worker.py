@@ -1249,7 +1249,7 @@ class WorkerProcess:
         token_ids = torch.tensor(
             tokens,
             dtype=torch.long,
-            device=self.model_record.runtime_model.runtime.device,
+            device=self._decode_input_device(self.model_record.runtime_model),
         ).unsqueeze(1)
         return replace(batch, token_ids=token_ids, token_ids_from_predecessor=False)
 
@@ -1736,6 +1736,18 @@ class WorkerProcess:
                     completed_sampling_params,
                 )
 
+    def _decode_input_device(self, runtime_model):
+        """Return the placement for decode token and sequence-length tensors.
+
+        Device-embedding executors (Qwen) stage these inputs into host-shared
+        kernel slots, so keep them on the host and avoid device round trips.
+        Executors without device embedding still gather embeddings from device
+        token tensors.
+        """
+        if getattr(self.executor, "supports_device_decode_embedding", False):
+            return "cpu"
+        return runtime_model.runtime.device
+
     def _resolve_decode_token(self, dr: DecodeRequest) -> int:
         """Return the decode input token, substituting from cache on placeholder.
 
@@ -1855,7 +1867,7 @@ class WorkerProcess:
         bind_policy: bool = True,
     ) -> DecodeBatch:
         """Build a decode batch snapshot, optionally resolving prior output tokens."""
-        device = runtime_model.runtime.device
+        device = self._decode_input_device(runtime_model)
         decode_tokens = (
             [self._resolve_decode_token(dr) for dr in scheduled]
             if resolve_tokens

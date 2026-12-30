@@ -941,6 +941,89 @@ def test_worker_prepares_device_embedding_metadata_then_resolves_real_token():
     assert not executor.embedding_lookup_shapes
 
 
+@pytest.mark.parametrize("device_embedding", [True, False])
+def test_decode_batch_inputs_follow_executor_embedding_placement(device_embedding):
+    from dataclasses import replace
+
+    model = _model(max_batch_size=1)
+    model.runtime = replace(model.runtime, device="meta")
+    lookup_devices = []
+
+    class Executor:
+        supports_device_decode_embedding = device_embedding
+
+        def lookup_embeddings(self, _model, token_ids):
+            lookup_devices.append(token_ids.device.type)
+            return torch.zeros(
+                (token_ids.numel(), model.config.hidden_size),
+                device=token_ids.device,
+            )
+
+    worker = WorkerProcess.__new__(WorkerProcess)
+    worker._services = None
+    worker._batch_builder = worker._make_decode_batch
+    worker.executor = Executor()
+    worker.model_record = SimpleNamespace(runtime_model=model)
+    worker._req_cache = {"req": NewRequestData("req", [1], 0.0, 1.0, None)}
+    worker._last_tokens = {"req": [11]}
+
+    batch = worker._make_decode_batch(
+        [DecodeRequest("req", 11, 2, [0])],
+        model,
+        resolve_tokens=True,
+        allow_device_greedy_sampling=False,
+        allow_device_topk_sampling=False,
+    )
+
+    expected = "cpu" if device_embedding else "meta"
+    assert batch.token_ids.device.type == expected
+    assert batch.seq_lens.device.type == expected
+    if device_embedding:
+        assert batch.token_ids.tolist() == [[11]]
+        assert batch.seq_lens.tolist() == [2]
+        assert batch.hidden_states is None
+        assert not lookup_devices
+    else:
+        assert batch.hidden_states is not None
+        assert lookup_devices == ["meta"]
+
+
+@pytest.mark.parametrize("device_embedding", [True, False])
+def test_late_bound_decode_token_follows_executor_embedding_placement(device_embedding):
+    from dataclasses import replace
+
+    from pypto_serving.config.types import DecodeBatch
+    from pypto_serving.serving.server.ipc import PLACEHOLDER_TOKEN
+
+    model = _model(max_batch_size=1)
+    model.runtime = replace(model.runtime, device="meta")
+    worker = WorkerProcess.__new__(WorkerProcess)
+    worker.executor = SimpleNamespace(
+        supports_device_decode_embedding=device_embedding,
+        prepared_decode_requires_token=lambda _: True,
+    )
+    worker.model_record = SimpleNamespace(runtime_model=model)
+    worker._req_cache = {"req": NewRequestData("req", [1], 0.0, 1.0, None)}
+    worker._last_tokens = {"req": [11]}
+    worker._pending_decode_condition = threading.Condition()
+    worker._pending_decode_request_counts = {}
+    worker._stop_token_mask = lambda _: None
+    batch = DecodeBatch(
+        request_ids=["req"], token_ids=torch.tensor([[0]]), hidden_states=None,
+        seq_lens=torch.tensor([2]),
+    )
+    prepared = SimpleNamespace(batch=batch, prepared=object())
+    scheduled = (DecodeRequest("req", PLACEHOLDER_TOKEN, 2, []),)
+
+    bound = worker._late_bind_prepared_decode_batch(prepared, scheduled)
+
+    expected = "cpu" if device_embedding else "meta"
+    assert bound.token_ids.device.type == expected
+    assert not bound.token_ids_from_predecessor
+    if device_embedding:
+        assert bound.token_ids.tolist() == [[11]]
+
+
 def test_decode_prepare_defers_stop_policy_until_fifo_registration():
     class MetadataExecutor(_ImmediateEosExecutor):
         supports_async_decode_prepare = True
