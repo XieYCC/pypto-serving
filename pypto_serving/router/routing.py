@@ -130,6 +130,12 @@ class SessionDirectory:
     def forget(self, session_id: str) -> None:
         self._pins.pop(session_id, None)
 
+    def clear(self) -> int:
+        """Drop every pinned session and return how many were cleared."""
+        count = len(self._pins)
+        self._pins.clear()
+        return count
+
     def forget_replica(self, replica_name: str) -> int:
         """Drop every pin to one replica, returning how many were dropped.
 
@@ -245,9 +251,9 @@ class ReplicaRegistry:
     def total_routed(self) -> int:
         return self._routed
 
-    def record_route(self, *names: str) -> None:
+    def record_route(self, *names: str, new_request: bool = True) -> None:
         """Count a client request once, with a dispatch on each selected node."""
-        self._routed += 1
+        self._routed += int(new_request)
         for name in names:
             self._by_name[name].routed += 1
 
@@ -414,6 +420,9 @@ class HealthMonitor:
                 raise
             except Exception:  # noqa: BLE001 - the poller must outlive one bad cycle
                 logger.exception("health poll cycle failed")
+            # wait_for can swallow cancellation when a probe finishes concurrently.
+            if self._task is not asyncio.current_task():
+                return
             await asyncio.sleep(self._config.health_interval_seconds)
 
     async def probe_once(self) -> None:

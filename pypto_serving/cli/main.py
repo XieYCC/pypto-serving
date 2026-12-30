@@ -248,7 +248,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--max-num-seqs", type=int, default=None,
         help=(
-            "Max concurrent requests per DP partition "
+            "Max concurrent requests per DP partition (node total for V4.1 A3) "
             "(default: 16; V4.1: 16; V4: 4; PD decode: 72)."
         ),
     )
@@ -549,6 +549,7 @@ def run_serve(
         port=port,
         log_level="info",
         log_config=log_config,
+        timeout_keep_alive=120,
         timeout_graceful_shutdown=max(1, round(graceful_shutdown_timeout_seconds())),
     )
 

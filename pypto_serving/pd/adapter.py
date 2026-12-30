@@ -48,6 +48,7 @@ class ModelAdapter(Protocol):
     needs_prompt_history = False
     commit_received_state = False
     overlap_decode_restore = False
+    independent_state_operations: tuple[str, ...] = ()
     mapping = staticmethod(rank_mapping)
 
     def validate_mapping(self, source, destination, placement, mapping):
@@ -82,14 +83,14 @@ TENSORS = dict(zip((c.name for c in CACHE_COMPONENTS), (
 
 def cache_prefix(tokens, cache):
     groups = tuple(g.name for g in cache.group_specs if g.sliding_window is None)
-    hashes = (cache.compute_group_block_hashes(list(tokens), group_names=groups)
+    hashes = (cache.compute_group_block_hashes(tokens, group_names=groups)
               if cache.enable_prefix_cache else {})
-    return Prefix(len(tokens), cache.group_prefix_cache_alignment,
-                  {k: tuple(h.hex() for h in values) for k, values in hashes.items()})
+    return Prefix(len(tokens), cache.group_prefix_cache_alignment, hashes)
 
 
 class A3Adapter(ModelAdapter):
     requires_speculative_pd = False
+    prefix_spec = staticmethod(cache_prefix)
 
     def deployment(self, engine_config, config, role):
         tokens = engine_config.runtime_config.num_speculative_tokens
@@ -107,6 +108,12 @@ class A3Adapter(ModelAdapter):
 
 class DeepSeekDSpark(A3Adapter):
     requires_speculative_pd = True
+
+    def prefill_options(self, engine_config):
+        if (engine_config.enable_chunk_prefill and engine_config.enable_prefix_cache
+                and not engine_config.resolve_dplb() and not engine_config.runtime_config.kv_offload_bytes):
+            return dict(prefer_hbm=True, fill_gaps=True), {}
+        return {}, {}
 
     @staticmethod
     def state_slot_capacity(geometry):
@@ -136,8 +143,6 @@ class DeepSeekDSpark(A3Adapter):
         # Pair only peers that agree on terminal-state coverage as well as bytes.
         layout = digest(("history-prefix-state-tail", tuple(geometry[c.name].layout for c in COMPONENTS)))
         return Contract("deepseek-v4-dspark", model, layout, COMPONENTS)
-
-    prefix_spec = staticmethod(cache_prefix)
 
     @staticmethod
     def validate(config):

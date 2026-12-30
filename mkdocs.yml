@@ -103,6 +103,7 @@ nav:
   - Models:
       - Overview: models/index.md
       - Qwen3-14B: models/qwen3-14b.md
+      - Qwen3.5-0.8B: models/qwen3-5-0-8b.md
       - Qwen3.8-27B W8A8: models/qwen3-8-27b.md
       - GLM-5.3-Flash: models/glm53.md
       - GLM-5.3-Flash Optimization: models/glm53-optimization.md
@@ -136,3 +137,4 @@ nav:
       - V4.1 A3 Visual Validation: developer-guide/v41-visual-8card-validation.md
       - V4.1 A3 Visual Pre-validation: developer-guide/v41-visual-prevalidation.md
       - V4.1 A3 Visual Git Pins: developer-guide/v41-visual-git-pins.md
+      - V4.1 Timed Mock Simulator: developer-guide/v41-timed-mock-simulator.md

@@ -33,7 +33,7 @@ from pypto_serving.model.deepseek_v41.topology import SAMPLING_EPS, _encode_samp
 from pypto_serving.tools.profile import profile_span
 
 from .cache_pools import A3CacheLayout, A3CachePools, BLOCK_SIZE, C2A_BLOCK_TOKENS, PREFILL_TAIL_PAGES, REPLAY_TOKENS
-from .device_views import await_all_results, resident_graph_argument, slice_device_tensor
+from .device_views import await_all_results, bind_program_args, slice_device_tensor, stack_shards
 from .dspark import (
     A3DSparkEngine,
     DSPARK_CONTEXT_ROWS,
@@ -43,7 +43,14 @@ from .dspark import (
     accept_verified_tokens,
 )
 from .engram import EngramWindowSources, HostEngram
-from .lib_loader import build_a3_run_config, compile_a3_programs, load_w8a8_modules
+from .lib_loader import (
+    build_a3_run_config,
+    compile_a3_programs,
+    fused_dspark_max_reqs,
+    load_w8a8_modules,
+    select_fused_dspark_capacity,
+    supports_fused_dspark,
+)
 from .timing import A3StepTimingTracker
 from .weights import ENGRAM_K, V41_A3_DEFAULTS, AttentionFormat, Checkpoint, ResidentWeights
 
@@ -442,17 +449,6 @@ def _select_decode_capacity(request_slots: int) -> int:
     raise ValueError(f"request_slots={request_slots} exceeds A3 decode capacity")
 
 
-def _bind_program_args(callable_spec, bindings: dict[str, object]) -> tuple[object, ...]:
-    """Order bound arguments strictly according to compiled L3Callable.param_names."""
-    param_names = callable_spec.param_names
-    if not param_names:
-        raise RuntimeError(f"Compiled callable {callable_spec.name!r} has no param_names metadata")
-    missing = [name for name in param_names if name not in bindings]
-    if missing:
-        raise KeyError(f"Missing arguments for {callable_spec.name}: {missing}")
-    return tuple(bindings[name] for name in param_names)
-
-
 def _reset_sampling_buffers(bufs: dict[str, torch.Tensor]) -> None:
     """Reset per-slot device sampling inputs to fast greedy defaults."""
     if "sampling_temperatures" in bufs:
@@ -469,7 +465,7 @@ def _reset_sampling_buffers(bufs: dict[str, torch.Tensor]) -> None:
 
 def _stage_sampling_row(
     bufs: dict[str, torch.Tensor],
-    rank: int,
+    rank: int | slice,
     slot_idx: int,
     *,
     request_id: str,
@@ -610,16 +606,19 @@ class A3ModelRunner:
         self.phases: tuple[str, ...] = (
             ("prefill", "decode") if execution_role == "mixed" else (execution_role,)
         )
-        self.fused_dspark = bool(
-            self.speculative and "decode" in self.phases and tp_size == 1 and self.device_engram_forward
+        self.fused_dspark = supports_fused_dspark(
+            speculative=self.speculative,
+            has_decode="decode" in self.phases,
+            tp_size=tp_size,
+            engram_storage=self.engram_storage,
         )
         if self.fused_dspark:
-            self.decode_capacity = 16 if self.request_slots <= 2 else 32
+            self.decode_capacity = select_fused_dspark_capacity(self.request_slots, tp_size=tp_size)
         elif self.speculative:
             self.decode_capacity = 80
         else:
             self.decode_capacity = _select_decode_capacity(self.request_slots)
-        self.fused_dspark_max_reqs = 2 if self.decode_capacity <= 16 else 4
+        self.fused_dspark_max_reqs = fused_dspark_max_reqs(self.decode_capacity, tp_size=tp_size)
         self.prefill_capacity = PREFILL_CAPACITY
         self._prefill_tap_rows = self.request_slots * DSPARK_CONTEXT_ROWS if self.has_draft_cache else 1
         self._decode_tap_slots = min(self.request_slots, MAX_LOGIT_ROWS)
@@ -835,7 +834,7 @@ class A3ModelRunner:
                         bindings["x_hc"] = self._decode_x_hc_device_slots[slot]
                         bindings["pre_mix"] = self._decode_pre_mix_device_slots[slot]
                         self._input_pack_bound_args.append(
-                            _bind_program_args(
+                            bind_program_args(
                                 self.programs["input_pack"],
                                 {
                                     "input_ids": self._decode_host_slots[slot]["token_ids"],
@@ -859,7 +858,7 @@ class A3ModelRunner:
                     for slot in range(PIPELINE_SLOTS):
                         fused_bindings = self._build_fused_dspark_bindings(self._fused_dspark_host_slots[slot])
                         self._fused_dspark_bound_args.append(
-                            _bind_program_args(self.programs["decode_dspark"], fused_bindings)
+                            bind_program_args(self.programs["decode_dspark"], fused_bindings)
                         )
         except BaseException:
             engram_domain = getattr(self, "_engram_domain", None)
@@ -1061,7 +1060,7 @@ class A3ModelRunner:
             ]
             for rank, shard in enumerate(shards):
                 per_rank_weights[rank][name] = shard
-            self._resident_args[name] = shards
+            self._resident_args[name] = stack_shards(shards)
 
         t_weights0 = time.perf_counter()
         self.weights.upload_all(self.worker, per_rank_weights)
@@ -1303,105 +1302,38 @@ class A3ModelRunner:
         self._fused_device_args["engram_lookup"] = self._decode_engram_device_slots[0]
         self._fused_device_args["target_hidden"] = self._decode_scratch_args["target_hidden"]
 
-    def _build_fused_dspark_bindings(self, host_slot: dict[str, torch.Tensor]) -> dict[str, object]:
-        from pypto.runtime import StackedDeviceTensor
-
-        worker_ids = list(range(self.ep_size))
-        callable_spec = self.programs["decode_dspark"]
-        program = callable_spec.compiled
-        get_metadata = getattr(program, "_get_metadata", None)
-        if callable(get_metadata):
-            param_infos, _, _ = get_metadata()
-            param_meta = {p.name.partition("__ssa_v")[0]: p for p in param_infos}
-        else:
-            param_meta = {p.name.partition("__ssa_v")[0]: p for p in program.parameters}
-        bindings: dict[str, object] = {}
-
-        # Target weights + RoPE.
-        for name, value in self._resident_args.items():
-            if name not in param_meta:
-                continue
-            if isinstance(value, list):
-                bindings[name] = resident_graph_argument(value, worker_ids, param_meta[name])
-            else:
-                bindings[name] = value
-
-        # Embeddings and Host-window Engram domain tensors.
-        bindings["target_embedding_weight"] = self._target_embedding_arg
-        bindings["draft_embedding_weight"] = self._draft_embedding_arg
-        bindings["engram_payload"] = self._engram_payload
-        bindings["engram_scales"] = self._engram_scales
-
-        # Drafter, Markov, and Context weights (zero-copy reuse of A3DSparkEngine shards).
-        assert self.dspark is not None
-        for name, shards in self.dspark._drafter_shards.items():
-            param_name = f"draft_{name}"
-            if param_name in param_meta:
-                bindings[param_name] = resident_graph_argument(shards, worker_ids, param_meta[param_name])
-        for name, shards in self.dspark._markov_shards.items():
-            param_name = f"markov_{name}"
-            if param_name in param_meta:
-                bindings[param_name] = resident_graph_argument(shards, worker_ids, param_meta[param_name])
-        for name, shards in self.dspark._context_shards.items():
-            param_name = f"ctx_{name}"
-            if param_name in param_meta:
-                bindings[param_name] = resident_graph_argument(shards, worker_ids, param_meta[param_name])
-
-        # Target KV/index/state caches.
-        for name, shards in self.cache_pools.decode_shards.items():
-            if name in param_meta:
-                bindings[name] = StackedDeviceTensor(shards, (self.ep_size, *shards[0].shape), worker_ids)
-
-        bindings.update(self._fused_device_args)
-        bindings.update(host_slot)
-        return bindings
-
     def _bind_phase_args(self, phase: str, bindings: dict[str, object]) -> tuple[object, ...]:
-        """Order L3 arguments and bind shared HOST arrays in rank order."""
         from pypto_serving.model.common.runner.l3_dispatch import _bind_l3_array_args
 
-        spec = self.programs[phase]
-        args = _bind_program_args(spec, bindings)
-        # The per-phase host slots own the backing tensors for the worker lifetime.
-        bound, _ = _bind_l3_array_args(self.worker, spec.compiled, args)
+        # CPU fallbacks (embedding, Engram, logits) share the runner's long-lived host slots.
+        program = self.programs[phase]
+        args = bind_program_args(program, bindings)
+        bound, _ = _bind_l3_array_args(self.worker, program.compiled, args)
         return bound
 
+    def _resident_bindings(self, phase: str) -> dict[str, object]:
+        caches = self.cache_pools.prefill_shards if phase == "prefill" else self.cache_pools.decode_shards
+        return {
+            **self._resident_args,
+            **{name: stack_shards(caches[name]) for name in self.programs[phase].param_names if name in caches},
+        }
+
+    def _build_fused_dspark_bindings(self, host_slot: dict[str, torch.Tensor]) -> dict[str, object]:
+        assert self.dspark is not None
+        return {
+            **self._resident_bindings("decode_dspark"),
+            **self.dspark.fused_weights(),
+            "target_embedding_weight": self._target_embedding_arg,
+            "draft_embedding_weight": self._draft_embedding_arg,
+            "engram_payload": self._engram_payload,
+            "engram_scales": self._engram_scales,
+            **self._fused_device_args,
+            **host_slot,
+        }
+
     def _build_phase_bindings(self, phase: str, host_slot: dict[str, torch.Tensor]) -> dict[str, object]:
-        from pypto.runtime import StackedDeviceTensor
-
-        worker_ids = list(range(self.ep_size))
-        callable_spec = self.programs[phase]
-        program = callable_spec.compiled
-        get_metadata = getattr(program, "_get_metadata", None)
-        if callable(get_metadata):
-            param_infos, _, _ = get_metadata()
-            param_meta = {p.name.partition("__ssa_v")[0]: p for p in param_infos}
-        else:
-            param_meta = {p.name.partition("__ssa_v")[0]: p for p in program.parameters}
-        bindings: dict[str, object] = {}
-
-        # Weights (bound as NZ banks where required by compiled parameter metadata).
-        for name, value in self._resident_args.items():
-            if name not in param_meta:
-                continue
-            if isinstance(value, list):
-                bindings[name] = resident_graph_argument(value, worker_ids, param_meta[name])
-            else:
-                bindings[name] = value
-
-        # Exportable native caches (5D/4D for prefill, flattened views for decode).
-        cache_map = (
-            self.cache_pools.prefill_shards if phase == "prefill" else self.cache_pools.decode_shards
-        )
-        for name, shards in cache_map.items():
-            if name in param_meta:
-                bindings[name] = StackedDeviceTensor(shards, (self.ep_size, *shards[0].shape), worker_ids)
-
-        if phase == "prefill":
-            bindings.update(self._prefill_scratch_args)
-        else:
-            bindings.update(self._decode_scratch_args)
-
+        bindings = self._resident_bindings(phase)
+        bindings.update(self._prefill_scratch_args if phase == "prefill" else self._decode_scratch_args)
         bindings.update({
             name: value
             for name, value in host_slot.items()
@@ -1427,7 +1359,7 @@ class A3ModelRunner:
             "active_counts": host_slot["engram_active_counts"],
             "previous_counts": host_slot["engram_previous_counts"],
         }
-        return _bind_program_args(self.programs["engram_device"], bindings)
+        return bind_program_args(self.programs["engram_device"], bindings)
 
     def _run_device_engram(self, phase: str, buffer_slot: int) -> object | None:
         """Queue BF16 lookup rows before the phase forward dispatch.
@@ -1518,7 +1450,7 @@ class A3ModelRunner:
         """Seed one request's persistent device state_tokens and state_meta header (128 bytes)."""
         if not getattr(self, "fused_dspark", False) or not getattr(self, "_state_tokens_shards", None):
             return
-        rank = state.dp * self.tp_size
+        owner = state.dp * self.tp_size
         tok_row = torch.zeros((8,), dtype=torch.int64)
         tok_row[0] = int(anchor_token)
         meta_row = torch.zeros((16,), dtype=torch.int32)
@@ -1531,20 +1463,21 @@ class A3ModelRunner:
         for idx in range(3):
             meta_row[6 + idx] = int(engram_tail[idx]) if idx < len(engram_tail) else -1
         with self.device_control():
-            self.worker.copy_to(
-                self._state_tokens_shards[rank].data_ptr,
-                tok_row.data_ptr(),
-                tok_row.nbytes,
-                worker_id=rank,
-                dst_offset=state.state_slot * tok_row.nbytes,
-            )
-            self.worker.copy_to(
-                self._state_meta_shards[rank].data_ptr,
-                meta_row.data_ptr(),
-                meta_row.nbytes,
-                worker_id=rank,
-                dst_offset=state.state_slot * meta_row.nbytes,
-            )
+            for rank in range(owner, owner + self.tp_size):
+                self.worker.copy_to(
+                    self._state_tokens_shards[rank].data_ptr,
+                    tok_row.data_ptr(),
+                    tok_row.nbytes,
+                    worker_id=rank,
+                    dst_offset=state.state_slot * tok_row.nbytes,
+                )
+                self.worker.copy_to(
+                    self._state_meta_shards[rank].data_ptr,
+                    meta_row.data_ptr(),
+                    meta_row.nbytes,
+                    worker_id=rank,
+                    dst_offset=state.state_slot * meta_row.nbytes,
+                )
         state.mark_seeded(anchor_token, engram_tail)
 
     def record_pending_partial_reset(
@@ -1595,14 +1528,15 @@ class A3ModelRunner:
         if getattr(self, "has_draft_cache", False):
             self.cache_pools.reset_draft_slot(dp, slot, tp_size=self.tp_size)
         if getattr(self, "fused_dspark", False) and getattr(self, "_state_meta_shards", None):
-            rank = dp * self.tp_size
-            self.worker.copy_to(
-                self._state_meta_shards[rank].data_ptr,
-                zero_meta.data_ptr(),
-                zero_meta.nbytes,
-                worker_id=rank,
-                dst_offset=slot * zero_meta.nbytes,
-            )
+            owner = dp * self.tp_size
+            for rank in range(owner, owner + self.tp_size):
+                self.worker.copy_to(
+                    self._state_meta_shards[rank].data_ptr,
+                    zero_meta.data_ptr(),
+                    zero_meta.nbytes,
+                    worker_id=rank,
+                    dst_offset=slot * zero_meta.nbytes,
+                )
 
     def _flush_quarantined_slots(
         self, *, drain_if_needed: bool = False, raise_on_error: bool = True
@@ -2458,58 +2392,60 @@ class A3ModelRunner:
         if views:
             bufs = dict(bufs, c1a_index_block_table=views[0], c2a_index_block_table=views[1])
         row_map: list[tuple[int, str, int, int, bool]] = []
-        max_reqs = self.fused_dspark_max_reqs
-        for dp in range(self.dp_size):
-            group = dp_groups[dp]
+        bufs["slot_ids"].fill_(-1)
+        bufs["generations"].zero_()
+        bufs["can_speculate"].zero_()
+        bufs["window_ring_lens"].zero_()
+        for dp, group in dp_groups.items():
+            owner = dp * self.tp_size
+            peers = owner if self.tp_size == 1 else slice(owner, owner + self.tp_size)
             if not group:
-                bufs["slot_ids"][dp].fill_(-1)
-                bufs["generations"][dp].zero_()
-                bufs["can_speculate"][dp].zero_()
-                bufs["window_ring_lens"][dp].zero_()
-                bufs["propose_num_tokens"][dp] = 0
-                bufs["moe_num_tokens"][dp] = 0
-                bufs["attention_num_tokens"][dp] = 0
+                bufs["propose_num_tokens"][peers] = 0
+                bufs["moe_num_tokens"][peers] = 0
+                bufs["attention_num_tokens"][peers] = 0
                 continue
 
-            bufs["slot_ids"][dp].fill_(-1)
-            bufs["generations"][dp].zero_()
-            bufs["can_speculate"][dp].zero_()
-            bufs["window_ring_lens"][dp].zero_()
-            bufs["window_table"][dp].fill_(-1)
-            bufs["c2a_index_block_table"][dp].fill_(-1)
-            bufs["c1a_index_block_table"][dp].fill_(-1)
+            bufs["window_table"][peers].fill_(-1)
+            bufs["c2a_index_block_table"][peers].fill_(-1)
+            bufs["c1a_index_block_table"][peers].fill_(-1)
 
             last_spec_idx = -1
             for req_idx, (row_idx, rid, state, tables) in enumerate(group):
-                bufs["slot_ids"][dp, req_idx] = state.state_slot
-                bufs["generations"][dp, req_idx] = state.generation
+                bufs["slot_ids"][peers, req_idx] = state.state_slot
+                bufs["generations"][peers, req_idx] = state.generation
                 # Optimistically validate block coverage at upper-bound committed position
                 # (including seq_len - 1 so PD handoff requests validate before restore()).
                 est_pos = max(state.committed, state.optimistic_committed, max(0, int(seq_lens[row_idx]) - 1))
                 spec_ok = self._can_speculate(est_pos, tables)
-                bufs["can_speculate"][dp, req_idx] = 1 if spec_ok else 0
+                bufs["can_speculate"][peers, req_idx] = 1 if spec_ok else 0
                 if spec_ok:
                     last_spec_idx = req_idx
                 win_t = tables["window"]
                 c2a_t = tables["c2a"]
                 c1a_t = tables["c1a"]
-                bufs["window_ring_lens"][dp, req_idx] = len(win_t)
+                bufs["window_ring_lens"][peers, req_idx] = len(win_t)
                 if win_t:
-                    bufs["window_table"][dp, req_idx, : len(win_t)] = torch.tensor(win_t, dtype=torch.int32)
+                    bufs["window_table"][peers, req_idx, : len(win_t)] = torch.tensor(win_t, dtype=torch.int32)
                 if c2a_t:
-                    bufs["c2a_index_block_table"][dp, req_idx, : len(c2a_t)] = torch.tensor(c2a_t, dtype=torch.int32)
+                    bufs["c2a_index_block_table"][peers, req_idx, : len(c2a_t)] = torch.tensor(
+                        c2a_t, dtype=torch.int32
+                    )
                 if c1a_t:
-                    bufs["c1a_index_block_table"][dp, req_idx, : len(c1a_t)] = torch.tensor(c1a_t, dtype=torch.int32)
+                    bufs["c1a_index_block_table"][peers, req_idx, : len(c1a_t)] = torch.tensor(
+                        c1a_t, dtype=torch.int32
+                    )
                 row_map.append((row_idx, rid, dp, req_idx, spec_ok))
 
-            bufs["propose_num_tokens"][dp] = (last_spec_idx + 1) * DSPARK_SPEC_TOKENS if last_spec_idx >= 0 else 0
+            bufs["propose_num_tokens"][peers] = (
+                (last_spec_idx + 1) * DSPARK_SPEC_TOKENS if last_spec_idx >= 0 else 0
+            )
             # Verify rows use fixed stride VERIFY_ROWS (6) per request slot.
             if len(group) == 1 and last_spec_idx < 0:
                 verify_rows = 1
             else:
                 verify_rows = len(group) * DSPARK_VERIFY_ROWS
-            bufs["moe_num_tokens"][dp] = verify_rows
-            bufs["attention_num_tokens"][dp] = verify_rows
+            bufs["moe_num_tokens"][peers] = verify_rows
+            bufs["attention_num_tokens"][peers] = verify_rows
 
         return PreparedFusedDSparkSlot(
             buffer_slot=buffer_slot,
@@ -2703,7 +2639,8 @@ class A3ModelRunner:
             for dp, req_idx, state, seed_info in seeds_to_stage:
                 anchor_tok, anchor_pos, engram_tail = seed_info
                 if seed_buf is not None:
-                    row = seed_buf[dp, req_idx]
+                    owner = dp * self.tp_size
+                    row = seed_buf[owner, req_idx]
                     row[0] = 1
                     row[1] = int(anchor_tok)
                     row[2] = int(state.generation)
@@ -2732,6 +2669,8 @@ class A3ModelRunner:
                         if c1a_tail and "c1a" in tail_blocks:
                             row[12] = int(tail_blocks["c1a"])
                             row[13] = int(c1a_tail)
+                    for rank in range(owner + 1, owner + self.tp_size):
+                        seed_buf[rank, req_idx].copy_(row)
                     in_graph_seeded.append((state, int(anchor_tok), tuple(int(t) for t in engram_tail[:3])))
                 else:
                     self._seed_device_slot(state, anchor_tok, anchor_pos, engram_tail)
@@ -2740,13 +2679,10 @@ class A3ModelRunner:
             params_by_rid = _sampling_params_by_request(batch)
             if params_by_rid:
                 for _row_idx, rid, dp, req_idx, _spec in prepared.row_map:
+                    owner = dp * self.tp_size
+                    peers = owner if self.tp_size == 1 else slice(owner, owner + self.tp_size)
                     _stage_sampling_row(
-                        bufs,
-                        dp,
-                        req_idx,
-                        request_id=rid,
-                        params=params_by_rid.get(rid),
-                        position=0,
+                        bufs, peers, req_idx, request_id=rid, params=params_by_rid.get(rid), position=0,
                         vocab_size=getattr(self, "vocab_size", V41_A3_DEFAULTS.vocab_size),
                     )
 
@@ -3037,9 +2973,10 @@ class A3ModelRunner:
             total_drafts = 0
 
             for row_idx, rid, dp, req_idx, spec_requested in pending.prepared.row_map:
-                acc_count = int(bufs["accepted_counts"][dp, req_idx].item())
-                width = int(bufs["active_widths"][dp, req_idx].item())
-                emitted = [int(bufs["accepted_ids"][dp, req_idx, i].item()) for i in range(acc_count)]
+                owner = dp * self.tp_size
+                acc_count = int(bufs["accepted_counts"][owner, req_idx].item())
+                width = int(bufs["active_widths"][owner, req_idx].item())
+                emitted = [int(bufs["accepted_ids"][owner, req_idx, i].item()) for i in range(acc_count)]
                 draft_cnt = max(0, width - 1)
                 accepted_by_row[row_idx] = emitted
                 draft_counts_by_row[row_idx] = draft_cnt

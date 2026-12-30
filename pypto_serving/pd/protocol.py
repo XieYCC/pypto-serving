@@ -15,10 +15,15 @@ import uuid
 
 import msgspec
 
-VERSION = 4
+VERSION = 6
 MAX_FRAME = 16 * 1024 * 1024
 CLOSING_HEADER = "x-pypto-pd-closing"
+MAX_RUNNING_HEADER = "x-pypto-pd-max-running-requests"
+LINK_PENDING_HEADER = "x-pypto-pd-link-pending"
+LINK_PEERS_HEADER = "x-pypto-pd-link-peers"
 DECODE_RESERVATION = "decode_reservation"
+PREFILL_REPLAY = "pd_prefill_replay"
+PREFILL_REPLAY_UNCERTAIN = "pd_prefill_replay_uncertain"
 
 
 class RequestCancelled(RuntimeError):
@@ -49,6 +54,26 @@ def digest(value):
         data = msgspec.json.encode(value, order="sorted")
         if data.isascii() and b"\x7f" not in data:
             return hashlib.sha256(data).hexdigest()
+    if isinstance(value, Continuation):
+        # Tokens are pure ASCII integers (~100K-700K per request); encode them via
+        # msgspec while keeping json.dumps on the tiny metadata fields so output is
+        # byte-for-byte identical to the canonical sorted JSON representation.
+        meta = json.dumps(
+            msgspec.to_builtins({
+                "config": value.config,
+                "constraint": value.constraint,
+                "parser": value.parser,
+            }),
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+        hasher = hashlib.sha256()
+        hasher.update(meta[:-1].encode())
+        hasher.update(b',"tokens":')
+        hasher.update(msgspec.json.encode(value.tokens))
+        hasher.update(b"}")
+        return hasher.hexdigest()
     return hashlib.sha256(json.dumps(msgspec.to_builtins(value), sort_keys=True,
                                      separators=(",", ":"), allow_nan=False).encode()).hexdigest()
 
@@ -129,6 +154,7 @@ class Binding(msgspec.Struct, frozen=True):
     prefill: tuple[str, str, str]
     decode: tuple[str, str, str]
     input_digest: str
+    retry_prefill: bool = False
 
     @classmethod
     def create(cls, p, d, payload):
@@ -144,7 +170,7 @@ class Binding(msgspec.Struct, frozen=True):
 class Prefix(msgspec.Struct, frozen=True):
     tokens: int
     alignment: int
-    hashes: dict[str, tuple[str, ...]]
+    hashes: dict[str, list[bytes]]
 
 
 class Continuation(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
